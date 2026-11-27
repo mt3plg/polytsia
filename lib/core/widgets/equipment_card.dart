@@ -7,7 +7,7 @@ import '../theme/app_theme.dart';
 import 'equipment_illustration.dart';
 import 'labels.dart';
 
-/// Картка обладнання для списків і сіток: ілюстрація, категорія, назва, доступність.
+// картка обладнання для списків і сітки
 class EquipmentCard extends StatelessWidget {
   const EquipmentCard({super.key, required this.equipment, this.width = 152, this.onTap, this.showAvailability = true});
 
@@ -61,7 +61,7 @@ class EquipmentCard extends StatelessWidget {
   }
 }
 
-/// Рядок бронювання у списку «Цього тижня»: дата, назва, час, штамп статусу.
+// рядок бронювання в «Цього тижня»
 class BookingTile extends StatelessWidget {
   const BookingTile({super.key, required this.booking});
 

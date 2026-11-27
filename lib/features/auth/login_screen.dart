@@ -9,12 +9,11 @@ import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/equipment_illustration.dart';
 import '../../core/widgets/polytsia_logo.dart';
 
-/// Екран входу (ФВ-2). Без бізнес-логіки: «Увійти» одразу відкриває головну.
+// вхід: поки без перевірки, одразу кидає на головну
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
 
-  void _signIn(BuildContext context) =>
-      Navigator.of(context).pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+  void _signIn(BuildContext context) => Navigator.of(context).pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
 
   @override
   Widget build(BuildContext context) {
@@ -73,7 +72,7 @@ class LoginScreen extends StatelessWidget {
   }
 }
 
-/// «Полиця» з трьома предметами — фірмовий мотив екрана входу.
+// полиця з трьома штуками
 class _Shelf extends StatelessWidget {
   const _Shelf();
 
@@ -88,11 +87,15 @@ class _Shelf extends StatelessWidget {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                for (final (kind, bg) in items) EquipmentIllustration(kind: kind, background: bg, size: size, radius: 20),
+                for (final (kind, bg) in items)
+                  EquipmentIllustration(kind: kind, background: bg, size: size, radius: 20),
               ],
             ),
             const SizedBox(height: 8),
-            Container(height: 5, decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(3))),
+            Container(
+              height: 5,
+              decoration: BoxDecoration(color: AppColors.ink, borderRadius: BorderRadius.circular(3)),
+            ),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 18),
               child: Row(

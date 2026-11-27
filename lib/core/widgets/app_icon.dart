@@ -3,7 +3,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme/app_colors.dart';
 
-/// Лінійна іконка з набору Lucide (`assets/icons/<name>.svg`), перефарбована в [color].
+// svg-іконка lucide з assets/icons, перефарбовується в color
 class AppIcon extends StatelessWidget {
   const AppIcon(this.name, {super.key, this.size = 22, this.color = AppColors.ink});
 

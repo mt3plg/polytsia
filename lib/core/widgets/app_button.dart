@@ -5,7 +5,7 @@ import 'app_icon.dart';
 
 enum AppButtonVariant { ink, accent, ghost, danger }
 
-/// Основна кнопка застосунку у формі «пігулки» (висота 54, ціль натискання ≥ 44 pt).
+// основна кнопка-пігулка
 class AppButton extends StatelessWidget {
   const AppButton({
     super.key,

@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-/// Двотонна ілюстрація обладнання на кольоровому фоні.
+// ілюстрація на кольоровому фоні
 class EquipmentIllustration extends StatelessWidget {
   const EquipmentIllustration({
     super.key,
@@ -11,7 +11,7 @@ class EquipmentIllustration extends StatelessWidget {
     this.radius = 14,
   });
 
-  /// Назва файлу в assets/illustrations (camera, laptop, mic …).
+  // файл з assets/illustrations: camera, laptop...
   final String kind;
   final Color background;
   final double size;

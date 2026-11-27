@@ -4,10 +4,10 @@ import '../features/auth/forgot_password_screen.dart';
 import '../features/auth/login_screen.dart';
 import '../features/auth/register_screen.dart';
 import '../features/profile/change_password_screen.dart';
+import '../features/profile/edit_profile_screen.dart';
 import '../features/shell/main_shell.dart';
 
-/// Іменовані маршрути застосунку. Шлях на кшталт /profile/change-password
-/// Navigator розгортає в стек '/', '/profile', '/profile/change-password'.
+// всі маршрути тут. /profile/change-password навігатор сам розкладе в стек
 abstract final class AppRoutes {
   static const login = '/';
   static const register = '/register';
@@ -16,6 +16,7 @@ abstract final class AppRoutes {
   static const catalog = '/catalog';
   static const bookings = '/bookings';
   static const profile = '/profile';
+  static const editProfile = '/profile/edit';
   static const changePassword = '/profile/change-password';
 
   static Route<void>? onGenerateRoute(RouteSettings settings) {
@@ -27,6 +28,7 @@ abstract final class AppRoutes {
       catalog => const MainShell(initialTab: MainShell.catalogTab),
       bookings => const MainShell(initialTab: MainShell.bookingsTab),
       profile => const MainShell(initialTab: MainShell.profileTab),
+      editProfile => const EditProfileScreen(),
       changePassword => const ChangePasswordScreen(),
       _ => null,
     };

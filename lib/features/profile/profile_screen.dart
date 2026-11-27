@@ -10,10 +10,9 @@ import '../../core/widgets/codes.dart';
 import '../../core/widgets/labels.dart';
 import '../../core/widgets/menu_group.dart';
 import '../../core/widgets/pass_card.dart';
-import '../../core/widgets/polytsia_logo.dart';
-import '../../core/widgets/round_icon_button.dart';
+import '../../core/widgets/screen_header.dart';
 
-/// Профіль користувача (ФВ-9): цифровий пропуск, статистика, налаштування.
+// профіль: пропуск, статистика, меню
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -25,41 +24,41 @@ class ProfileScreen extends StatelessWidget {
       child: ListView(
         padding: const EdgeInsets.fromLTRB(AppSpacing.l, AppSpacing.s, AppSpacing.l, AppSpacing.tabBarInset),
         children: [
-          Row(
-            children: [
-              const Expanded(child: Text('Профіль', style: AppTextStyles.display)),
-              RoundIconButton(icon: 'pencil', tooltip: 'Редагувати профіль', onPressed: () {}),
-            ],
-          ),
+          const LargeHeader(title: 'Профіль', overline: 'Обліковий запис'),
           const SizedBox(height: 16),
-          const _MemberPass(),
+          // тап по пропуску = редагування, окремі кнопки не потрібні
+          Semantics(
+            button: true,
+            label: 'Редагувати профіль',
+            child: GestureDetector(
+              onTap: () => Navigator.of(context).pushNamed(AppRoutes.editProfile),
+              child: const _MemberPass(),
+            ),
+          ),
           const SizedBox(height: 16),
           const _Stats(),
           const SizedBox(height: 16),
-          MenuGroup(children: [
-            const MenuRow(icon: 'user', label: 'Особисті дані'),
-            MenuRow(
-              icon: 'key-round',
-              label: 'Змінити пароль',
-              onTap: () => Navigator.of(context).pushNamed(AppRoutes.changePassword),
-            ),
-            const MenuRow(icon: 'bell', label: 'Сповіщення', badge: 2),
-            MenuRow(
-              icon: 'log-out',
-              label: 'Вийти',
-              destructive: true,
-              showChevron: false,
-              onTap: () => Navigator.of(context, rootNavigator: true)
-                  .pushNamedAndRemoveUntil(AppRoutes.login, (_) => false),
-            ),
-          ]),
+          MenuGroup(
+            children: [
+              MenuRow(
+                icon: 'log-out',
+                label: 'Вийти',
+                destructive: true,
+                showChevron: false,
+                onTap: () =>
+                    Navigator.of(context, rootNavigator: true).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false),
+              ),
+            ],
+          ),
           if (user.isAdmin) ...[
             const SizedBox(height: 24),
             const Padding(padding: EdgeInsets.only(left: 2, bottom: 8), child: MonoLabel('Адміністрування')),
-            const MenuGroup(children: [
-              MenuRow(icon: 'wrench', label: 'Обладнання', value: '128'),
-              MenuRow(icon: 'inbox', label: 'Заявки', badge: 5),
-            ]),
+            const MenuGroup(
+              children: [
+                MenuRow(icon: 'wrench', label: 'Обладнання', value: '128'),
+                MenuRow(icon: 'inbox', label: 'Заявки', badge: 5),
+              ],
+            ),
           ],
         ],
       ),
@@ -76,42 +75,34 @@ class _MemberPass extends StatelessWidget {
     return PassCard(
       top: Row(
         children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: const BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
-                alignment: Alignment.center,
-                child: Text(user.initials,
-                    style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800)),
-              ),
-              Positioned(
-                right: -4,
-                bottom: -4,
-                child: Container(
-                  width: 24,
-                  height: 24,
-                  decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-                  child: const Center(child: AppIcon('camera', size: 13)),
-                ),
-              ),
-            ],
+          Container(
+            width: 56,
+            height: 56,
+            decoration: const BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
+            alignment: Alignment.center,
+            child: Text(
+              user.initials,
+              style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800),
+            ),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(user.fullName, style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800)),
+                Text(
+                  user.fullName,
+                  style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800),
+                ),
                 const SizedBox(height: 4),
-                Text('${user.group} · ${user.role}',
-                    style: AppTextStyles.mono(size: 13, color: AppColors.onInkMuted).copyWith(letterSpacing: 0)),
+                Text(
+                  '${user.group} · ${user.role}',
+                  style: AppTextStyles.mono(size: 13, color: AppColors.onInkMuted).copyWith(letterSpacing: 0),
+                ),
               ],
             ),
           ),
-          const PolytsiaLogo(size: 26),
+          const AppIcon('chevron-right', size: 22, color: AppColors.onInkMuted),
         ],
       ),
       bottom: Row(
@@ -123,8 +114,14 @@ class _MemberPass extends StatelessWidget {
               children: [
                 const MonoLabel('Ваш пропуск', color: AppColors.onInkMuted, size: 10),
                 const SizedBox(height: 6),
-                Text(user.passId,
-                    style: AppTextStyles.mono(size: 17, color: Colors.white, weight: FontWeight.w600).copyWith(letterSpacing: 0)),
+                Text(
+                  user.passId,
+                  style: AppTextStyles.mono(
+                    size: 17,
+                    color: Colors.white,
+                    weight: FontWeight.w600,
+                  ).copyWith(letterSpacing: 0),
+                ),
               ],
             ),
           ),
@@ -164,7 +161,10 @@ class _Stats extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('${items[i].$1}', style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: items[i].$3)),
+                    Text(
+                      '${items[i].$1}',
+                      style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: items[i].$3),
+                    ),
                     MonoLabel(items[i].$2, size: 10),
                   ],
                 ),

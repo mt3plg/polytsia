@@ -10,7 +10,7 @@ class BrandTab {
   final String icon;
 }
 
-/// Плаваюча панель вкладок у темному кольорі бренду (за поведінкою — стандартна панель iOS).
+// темний плаваючий таббар
 class BrandTabBar extends StatelessWidget {
   const BrandTabBar({super.key, required this.tabs, required this.currentIndex, required this.onTap});
 
@@ -66,27 +66,13 @@ class _TabItem extends StatelessWidget {
             color: selected ? Colors.white.withValues(alpha: 0.12) : Colors.transparent,
             borderRadius: BorderRadius.circular(27),
           ),
-          child: Stack(
-            alignment: Alignment.center,
+          // без крапки: помаранчева крапка в нас означає «непрочитане»
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AppIcon(tab.icon, size: 22, color: color),
-                  const SizedBox(height: 3),
-                  Text(tab.label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: color)),
-                ],
-              ),
-              if (selected)
-                Positioned(
-                  top: 8,
-                  right: 22,
-                  child: Container(
-                    width: 7,
-                    height: 7,
-                    decoration: const BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
-                  ),
-                ),
+              AppIcon(tab.icon, size: 22, color: color),
+              const SizedBox(height: 3),
+              Text(tab.label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: color)),
             ],
           ),
         ),

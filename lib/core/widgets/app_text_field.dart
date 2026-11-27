@@ -5,9 +5,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import 'app_icon.dart';
 
-/// Стилізоване поле введення з моно-підписом над ним.
-///
-/// Stateful: пам'ятає фокус (чорна рамка) і стан «показати / приховати пароль».
+// поле з підписом зверху, вміє показувати/ховати пароль
 class AppTextField extends StatefulWidget {
   const AppTextField({
     super.key,

@@ -9,9 +9,9 @@ import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/labels.dart';
 import '../../core/widgets/screen_header.dart';
-import 'password_rules.dart';
+import 'password_strength.dart';
 
-/// Екран реєстрації (ФВ-1, ФВ-14). Стан інтерфейсу: роль, згода, надійність пароля.
+// реєстрація, поки без бекенду
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -27,7 +27,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final strength = PasswordRules.strength(_password);
     return Scaffold(
       body: SafeArea(
         child: Column(
@@ -49,25 +48,31 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     ],
                   ),
                   const SizedBox(height: 20),
-                  const AppTextField(label: 'Ім’я та прізвище', hint: 'Олександр Коваленко', textInputAction: TextInputAction.next),
+                  const AppTextField(
+                    label: 'Ім’я та прізвище',
+                    icon: 'user',
+                    hint: 'Олександр Коваленко',
+                    textInputAction: TextInputAction.next,
+                  ),
                   const SizedBox(height: 14),
-                  const AppTextField(label: 'Пошта', hint: 'name@lpnu.ua', keyboardType: TextInputType.emailAddress),
+                  const AppTextField(
+                    label: 'Пошта',
+                    icon: 'mail',
+                    hint: 'name@lpnu.ua',
+                    keyboardType: TextInputType.emailAddress,
+                  ),
                   const SizedBox(height: 14),
-                  const AppTextField(label: 'Телефон', hint: '+380', keyboardType: TextInputType.phone),
+                  const AppTextField(label: 'Телефон', icon: 'phone', hint: '+380', keyboardType: TextInputType.phone),
                   const SizedBox(height: 14),
                   AppTextField(
                     label: 'Пароль',
+                    icon: 'lock',
                     hint: 'Мінімум 8 символів',
                     isPassword: true,
                     onChanged: (v) => setState(() => _password = v),
                   ),
                   const SizedBox(height: 10),
-                  StrengthBar(level: strength),
-                  const SizedBox(height: 6),
-                  Text(
-                    _password.isEmpty ? 'Надійність пароля з’явиться під час введення' : PasswordRules.label(strength),
-                    style: AppTextStyles.small,
-                  ),
+                  PasswordStrength(password: _password),
                   const SizedBox(height: 18),
                   _Agreement(value: _agreed, onChanged: (v) => setState(() => _agreed = v)),
                   const SizedBox(height: 24),
@@ -92,49 +97,49 @@ class _PhotoPicker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
+    children: [
+      Stack(
+        clipBehavior: Clip.none,
         children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: AppColors.ink, width: 1.5),
-                ),
-                child: const Center(child: AppIcon('camera', size: 26)),
-              ),
-              Positioned(
-                right: -2,
-                bottom: -2,
-                child: Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: AppColors.accent,
-                    shape: BoxShape.circle,
-                    border: Border.all(color: AppColors.paper, width: 2),
-                  ),
-                  child: const Center(child: AppIcon('plus', size: 16, color: Colors.white)),
-                ),
-              ),
-            ],
+          Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              shape: BoxShape.circle,
+              border: Border.all(color: AppColors.ink, width: 1.5),
+            ),
+            child: const Center(child: AppIcon('camera', size: 26)),
           ),
-          const SizedBox(width: 18),
-          const Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Фото профілю', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-                SizedBox(height: 4),
-                Text('Допоможе лаборанту впізнати вас під час видачі', style: AppTextStyles.small),
-              ],
+          Positioned(
+            right: -2,
+            bottom: -2,
+            child: Container(
+              width: 28,
+              height: 28,
+              decoration: BoxDecoration(
+                color: AppColors.accent,
+                shape: BoxShape.circle,
+                border: Border.all(color: AppColors.paper, width: 2),
+              ),
+              child: const Center(child: AppIcon('plus', size: 16, color: Colors.white)),
             ),
           ),
         ],
-      );
+      ),
+      const SizedBox(width: 18),
+      const Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Фото профілю', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+            SizedBox(height: 4),
+            Text('Допоможе лаборанту впізнати вас під час видачі', style: AppTextStyles.small),
+          ],
+        ),
+      ),
+    ],
+  );
 }
 
 class _Agreement extends StatelessWidget {
@@ -145,28 +150,30 @@ class _Agreement extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onChanged(!value),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
-              width: 24,
-              height: 24,
-              decoration: BoxDecoration(
-                color: value ? AppColors.ink : AppColors.surface,
-                borderRadius: BorderRadius.circular(7),
-                border: value ? null : Border.all(color: AppColors.ink3, width: 1.5),
-              ),
-              child: value ? const Center(child: AppIcon('check', size: 16, color: Colors.white)) : null,
-            ),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Text('Погоджуюся з правилами користування спільним обладнанням',
-                  style: TextStyle(fontSize: 14, height: 1.35)),
-            ),
-          ],
+    behavior: HitTestBehavior.opaque,
+    onTap: () => onChanged(!value),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            color: value ? AppColors.ink : AppColors.surface,
+            borderRadius: BorderRadius.circular(7),
+            border: value ? null : Border.all(color: AppColors.ink3, width: 1.5),
+          ),
+          child: value ? const Center(child: AppIcon('check', size: 16, color: Colors.white)) : null,
         ),
-      );
+        const SizedBox(width: 12),
+        const Expanded(
+          child: Text(
+            'Погоджуюся з правилами користування спільним обладнанням',
+            style: TextStyle(fontSize: 14, height: 1.35),
+          ),
+        ),
+      ],
+    ),
+  );
 }

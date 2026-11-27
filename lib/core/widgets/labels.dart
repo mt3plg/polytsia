@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_theme.dart';
 
-/// Службовий моно-підпис у верхньому регістрі: «ПОВЕРНУТИ ДО», «АДМІНІСТРУВАННЯ».
+// дрібний моно-підпис капсом
 class MonoLabel extends StatelessWidget {
   const MonoLabel(this.text, {super.key, this.color = AppColors.ink2, this.size = 11});
 
@@ -15,7 +15,7 @@ class MonoLabel extends StatelessWidget {
   Widget build(BuildContext context) => Text(text.toUpperCase(), style: AppTextStyles.mono(size: size, color: color));
 }
 
-/// Статус-«штамп» у рамці: ВИДАНО, ПІДТВЕРДЖЕНО, ОЧІКУЄ.
+// штамп статусу: видано, очікує...
 class StatusStamp extends StatelessWidget {
   const StatusStamp(this.label, {super.key, required this.color});
 
@@ -37,7 +37,7 @@ class StatusStamp extends StatelessWidget {
       );
 }
 
-/// Кольорова крапка зі статусом доступності: «● Вільно».
+// крапка + статус, напр. «вільно»
 class StatusDot extends StatelessWidget {
   const StatusDot(this.label, {super.key, required this.color, this.size = 12});
 
@@ -56,7 +56,7 @@ class StatusDot extends StatelessWidget {
       );
 }
 
-/// Вибірний чип-«пігулка» (ролі, категорії, мета бронювання).
+// чип-пігулка для ролей і категорій
 class ChoicePill extends StatelessWidget {
   const ChoicePill({super.key, required this.label, required this.selected, required this.onTap});
 
@@ -79,7 +79,7 @@ class ChoicePill extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
               border: selected ? null : Border.all(color: AppColors.line),
             ),
-            // widthFactor: 1 — чип за шириною тексту, а не на всю доступну ширину.
+            // інакше чип розтягується на всю ширину
             child: Align(
               widthFactor: 1,
               child: Text(
@@ -92,7 +92,7 @@ class ChoicePill extends StatelessWidget {
       );
 }
 
-/// Індикатор надійності пароля з чотирьох сегментів.
+// смужка надійності пароля
 class StrengthBar extends StatelessWidget {
   const StrengthBar({super.key, required this.level, this.max = 4});
 

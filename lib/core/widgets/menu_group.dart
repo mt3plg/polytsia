@@ -5,7 +5,7 @@ import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import 'app_icon.dart';
 
-/// Біла картка з рядками меню, розділеними тонкими лініями (як згрупований список iOS).
+// група пунктів меню, як у налаштуваннях ios
 class MenuGroup extends StatelessWidget {
   const MenuGroup({super.key, required this.children});
 
@@ -30,7 +30,7 @@ class MenuGroup extends StatelessWidget {
       );
 }
 
-/// Рядок меню: іконка, підпис, необов'язкові значення / лічильник і шеврон.
+// пункт меню: іконка, текст, значення/бейдж, стрілка
 class MenuRow extends StatelessWidget {
   const MenuRow({
     super.key,

@@ -12,16 +12,28 @@ import '../../core/widgets/pass_card.dart';
 import '../../core/widgets/polytsia_logo.dart';
 import '../../core/widgets/round_icon_button.dart';
 
-/// Головний екран (ФВ-4): активне бронювання, вільне зараз, бронювання тижня.
-/// Дані захардкоджені в [MockData].
+// головна, дані з MockData
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, required this.onOpenCatalog});
+  const HomeScreen({super.key, required this.onOpenCatalog, required this.onOpenBookings});
 
   final VoidCallback onOpenCatalog;
+  final VoidCallback onOpenBookings;
 
   static const _weekdays = ['понеділок', 'вівторок', 'середа', 'четвер', 'пʼятниця', 'субота', 'неділя'];
-  static const _months = ['січня', 'лютого', 'березня', 'квітня', 'травня', 'червня', 'липня', 'серпня',
-    'вересня', 'жовтня', 'листопада', 'грудня'];
+  static const _months = [
+    'січня',
+    'лютого',
+    'березня',
+    'квітня',
+    'травня',
+    'червня',
+    'липня',
+    'серпня',
+    'вересня',
+    'жовтня',
+    'листопада',
+    'грудня',
+  ];
 
   String _today() {
     final d = DateTime.now();
@@ -63,7 +75,7 @@ class HomeScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 28),
-          const _SectionTitle(title: 'Цього тижня'),
+          _SectionTitle(title: 'Цього тижня', action: 'Усі', onAction: onOpenBookings),
           const SizedBox(height: 12),
           for (final b in MockData.bookings.skip(1)) ...[BookingTile(booking: b), const SizedBox(height: 10)],
         ],
@@ -112,8 +124,10 @@ class _ActiveBookingCard extends StatelessWidget {
                   children: [
                     Text(MockData.activeReturnAt, style: AppTextStyles.title.copyWith(color: Colors.white)),
                     const SizedBox(width: 10),
-                    const Text(MockData.activeRemaining,
-                        style: TextStyle(color: AppColors.accent, fontSize: 15, fontWeight: FontWeight.w600)),
+                    const Text(
+                      MockData.activeRemaining,
+                      style: TextStyle(color: AppColors.accent, fontSize: 15, fontWeight: FontWeight.w600),
+                    ),
                   ],
                 ),
               ],
@@ -135,13 +149,16 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Row(
-        children: [
-          Expanded(child: Text(title, style: AppTextStyles.section)),
-          if (action != null)
-            GestureDetector(
-              onTap: onAction,
-              child: Text(action!, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.ink2)),
-            ),
-        ],
-      );
+    children: [
+      Expanded(child: Text(title, style: AppTextStyles.section)),
+      if (action != null)
+        GestureDetector(
+          onTap: onAction,
+          child: Text(
+            action!,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: AppColors.ink2),
+          ),
+        ),
+    ],
+  );
 }

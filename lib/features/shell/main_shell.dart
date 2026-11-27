@@ -6,8 +6,7 @@ import '../catalog/catalog_screen.dart';
 import '../home/home_screen.dart';
 import '../profile/profile_screen.dart';
 
-/// Головна оболонка після входу: чотири вкладки й плаваюча панель вкладок.
-/// IndexedStack зберігає стан (прокрутку) кожної вкладки під час перемикання.
+// вкладки після входу. IndexedStack щоб не губилась прокрутка
 class MainShell extends StatefulWidget {
   const MainShell({super.key, this.initialTab = homeTab});
 
@@ -41,9 +40,12 @@ class _MainShellState extends State<MainShell> {
       body: IndexedStack(
         index: _index,
         children: [
-          HomeScreen(onOpenCatalog: () => _select(MainShell.catalogTab)),
+          HomeScreen(
+            onOpenCatalog: () => _select(MainShell.catalogTab),
+            onOpenBookings: () => _select(MainShell.bookingsTab),
+          ),
           const CatalogScreen(),
-          const BookingsScreen(),
+          BookingsScreen(onNewBooking: () => _select(MainShell.catalogTab)),
           const ProfileScreen(),
         ],
       ),

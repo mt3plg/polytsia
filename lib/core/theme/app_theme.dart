@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'app_colors.dart';
 
-/// Моноширинний шрифт для інвентарних номерів, часу та службових підписів.
+// моно для номерів, часу і дрібних підписів
 const String kMonoFont = 'Menlo';
 
 abstract final class AppTextStyles {
@@ -14,7 +14,7 @@ abstract final class AppTextStyles {
   static const secondary = TextStyle(fontSize: 15, height: 1.4, color: AppColors.ink2);
   static const small = TextStyle(fontSize: 13, color: AppColors.ink2);
 
-  /// Моно-підпис у верхньому регістрі («ПОШТА», «ПОВЕРНУТИ ДО»).
+  // капсом, як «ПОШТА»
   static TextStyle mono({double size = 11, Color color = AppColors.ink2, FontWeight weight = FontWeight.w500}) =>
       TextStyle(fontFamily: kMonoFont, fontSize: size, color: color, fontWeight: weight, letterSpacing: 0.6);
 }

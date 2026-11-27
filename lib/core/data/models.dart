@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Одиниця спільного обладнання.
+// річ з каталогу
 class Equipment {
   const Equipment({
     required this.name,
@@ -16,7 +16,7 @@ class Equipment {
   final String name;
   final String category;
 
-  /// Інвентарний номер, наприклад «ФТ-0142».
+  // інвентарний номер, типу ФТ-0142
   final String code;
   final String illustration;
   final Color background;
@@ -25,7 +25,6 @@ class Equipment {
   final Color? availabilityColor;
 }
 
-/// Бронювання обладнання користувачем.
 class Booking {
   const Booking({
     required this.equipment,
@@ -44,7 +43,6 @@ class Booking {
   final Color statusColor;
 }
 
-/// Профіль поточного користувача.
 class UserProfile {
   const UserProfile({
     required this.fullName,
@@ -53,6 +51,7 @@ class UserProfile {
     required this.group,
     required this.role,
     required this.email,
+    required this.phone,
     required this.passId,
     required this.activeCount,
     required this.completedCount,
@@ -62,12 +61,13 @@ class UserProfile {
 
   final String fullName;
 
-  /// Ім'я у кличному відмінку для привітання: «Олександре».
+  // для привітання: «Олександре»
   final String vocativeName;
   final String initials;
   final String group;
   final String role;
   final String email;
+  final String phone;
   final String passId;
   final int activeCount;
   final int completedCount;

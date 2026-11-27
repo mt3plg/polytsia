@@ -1,8 +1,7 @@
 import '../theme/app_colors.dart';
 import 'models.dart';
 
-/// Захардкоджені дані для екранів без бізнес-логіки (ЛР3).
-/// У наступних роботах їх замінять дані з Firebase.
+// фейкові дані поки нема бекенду, потім буде firebase
 abstract final class MockData {
   static const user = UserProfile(
     fullName: 'Олександр Коваленко',
@@ -11,6 +10,7 @@ abstract final class MockData {
     group: 'ПЗ-33',
     role: 'студент',
     email: 'o.kovalenko@lpnu.ua',
+    phone: '+380 67 214 03 31',
     passId: 'ID 2026-0331',
     activeCount: 1,
     completedCount: 12,
@@ -84,7 +84,7 @@ abstract final class MockData {
   static const catalog = [camera, projector, printer, vr, mic, headphones, laptop];
   static const availableNow = [laptop, headphones, mic];
 
-  /// Активне бронювання на головному екрані.
+  // активне бронювання для головної
   static const activeEquipment = camera;
   static const activeReturnAt = '18:00';
   static const activeRemaining = 'ще 3 год 12 хв';

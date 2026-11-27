@@ -33,7 +33,7 @@ void main() {
     expect(find.text('Профіль'), findsWidgets);
   });
 
-  testWidgets('з профілю відкривається зміна пароля', (tester) async {
+  testWidgets('профіль → редагування → зміна пароля', (tester) async {
     await tester.pumpWidget(const PolytsiaApp());
     await tester.scrollUntilVisible(find.text('Увійти'), 200, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Увійти'));
@@ -43,9 +43,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Олександр Коваленко'), findsOneWidget);
 
+    await tester.tap(find.text('Олександр Коваленко'));
+    await tester.pumpAndSettle();
+    expect(find.text('Змінити фото'), findsOneWidget);
+
+    await tester.scrollUntilVisible(find.text('Змінити пароль'), 200, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Змінити пароль'));
     await tester.pumpAndSettle();
-    expect(find.text('Новий пароль'), findsWidgets);
+    expect(find.text('Зміна пароля'), findsOneWidget);
     expect(find.text('ПОТОЧНИЙ ПАРОЛЬ'), findsOneWidget);
   });
 }

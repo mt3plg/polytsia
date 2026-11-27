@@ -5,7 +5,7 @@ import '../theme/app_theme.dart';
 import 'labels.dart';
 import 'round_icon_button.dart';
 
-/// Компактна шапка вкладеного екрана: кругла кнопка «назад» і заголовок по центру.
+// шапка для вкладених екранів: назад + заголовок
 class CompactHeader extends StatelessWidget {
   const CompactHeader({super.key, this.title = '', this.trailing});
 
@@ -29,7 +29,7 @@ class CompactHeader extends StatelessWidget {
       );
 }
 
-/// Велика шапка кореневого екрана вкладки: моно-надрядок і заголовок 34 pt.
+// велика шапка для вкладок
 class LargeHeader extends StatelessWidget {
   const LargeHeader({super.key, required this.title, this.overline, this.trailing});
 

@@ -11,7 +11,7 @@ import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/round_icon_button.dart';
 
-/// Відновлення пароля через пошту (ФВ-3). Лист «надсилається» лише в інтерфейсі.
+// відновлення пароля, лист насправді не шлеться
 class ForgotPasswordScreen extends StatefulWidget {
   const ForgotPasswordScreen({super.key});
 
@@ -75,13 +75,18 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
               const SizedBox(height: 18),
               Center(
                 child: _secondsLeft > 0
-                    ? Text.rich(TextSpan(
-                        style: AppTextStyles.secondary,
-                        children: [
-                          const TextSpan(text: 'Надіслати ще раз через '),
-                          TextSpan(text: _countdown, style: AppTextStyles.mono(size: 15, color: AppColors.ink)),
-                        ],
-                      ))
+                    ? Text.rich(
+                        TextSpan(
+                          style: AppTextStyles.secondary,
+                          children: [
+                            const TextSpan(text: 'Надіслати ще раз через '),
+                            TextSpan(
+                              text: _countdown,
+                              style: AppTextStyles.mono(size: 15, color: AppColors.ink),
+                            ),
+                          ],
+                        ),
+                      )
                     : TextButton(onPressed: _send, child: const Text('Надіслати ще раз')),
               ),
             ],
@@ -141,7 +146,10 @@ class _SentCard extends StatelessWidget {
                       border: Border.all(color: AppColors.line),
                     ),
                     child: Center(
-                      child: Text('${i + 1}', style: AppTextStyles.mono(size: 12, color: AppColors.ink, weight: FontWeight.w700)),
+                      child: Text(
+                        '${i + 1}',
+                        style: AppTextStyles.mono(size: 12, color: AppColors.ink, weight: FontWeight.w700),
+                      ),
                     ),
                   ),
                   const SizedBox(width: 12),

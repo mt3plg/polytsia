@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import 'app_icon.dart';
 
-/// Кругла кнопка 44×44 у верхній панелі («назад», «сповіщення», «редагувати»).
+// кругла кнопка в шапці
 class RoundIconButton extends StatelessWidget {
   const RoundIconButton({
     super.key,
@@ -18,7 +18,7 @@ class RoundIconButton extends StatelessWidget {
   final VoidCallback? onPressed;
   final bool filled;
 
-  /// Помаранчева крапка — є непрочитане.
+  // є щось непрочитане
   final bool showDot;
   final String? tooltip;
 
@@ -63,7 +63,7 @@ class RoundIconButton extends StatelessWidget {
   }
 }
 
-/// Кнопка «назад» для екранів, відкритих через Navigator.push.
+// просто назад
 class BackRoundButton extends StatelessWidget {
   const BackRoundButton({super.key});
 

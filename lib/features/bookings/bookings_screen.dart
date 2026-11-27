@@ -10,9 +10,12 @@ import '../../core/widgets/pass_card.dart';
 import '../../core/widgets/round_icon_button.dart';
 import '../../core/widgets/screen_header.dart';
 
-/// Мої бронювання (ФВ-8) — статичний список карток-пропусків.
+// мої бронювання, поки статика
 class BookingsScreen extends StatelessWidget {
-  const BookingsScreen({super.key});
+  const BookingsScreen({super.key, required this.onNewBooking});
+
+  // нове бронювання починається з вибору речі в каталозі
+  final VoidCallback onNewBooking;
 
   @override
   Widget build(BuildContext context) {
@@ -24,13 +27,10 @@ class BookingsScreen extends StatelessWidget {
           LargeHeader(
             title: 'Бронювання',
             overline: '1 активне · 2 заплановані',
-            trailing: RoundIconButton(icon: 'calendar-plus', tooltip: 'Нове бронювання', onPressed: () {}),
+            trailing: RoundIconButton(icon: 'calendar-plus', tooltip: 'Нове бронювання', onPressed: onNewBooking),
           ),
           const SizedBox(height: 18),
-          for (var i = 0; i < MockData.bookings.length; i++) ...[
-            _BookingPass(index: i),
-            const SizedBox(height: 12),
-          ],
+          for (var i = 0; i < MockData.bookings.length; i++) ...[_BookingPass(index: i), const SizedBox(height: 12)],
         ],
       ),
     );
@@ -58,10 +58,15 @@ class _BookingPass extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(b.equipment.name, style: TextStyle(color: fg, fontSize: 18, fontWeight: FontWeight.w800)),
+                Text(
+                  b.equipment.name,
+                  style: TextStyle(color: fg, fontSize: 18, fontWeight: FontWeight.w800),
+                ),
                 const SizedBox(height: 2),
-                Text('${b.equipment.category} · ${b.equipment.code}',
-                    style: AppTextStyles.mono(size: 12, color: sub).copyWith(letterSpacing: 0)),
+                Text(
+                  '${b.equipment.category} · ${b.equipment.code}',
+                  style: AppTextStyles.mono(size: 12, color: sub).copyWith(letterSpacing: 0),
+                ),
               ],
             ),
           ),
@@ -73,7 +78,10 @@ class _BookingPass extends StatelessWidget {
         children: [
           MonoLabel(dark ? b.weekday : '${b.weekday}, ${b.day} листопада', color: sub),
           const SizedBox(height: 4),
-          Text(b.time, style: TextStyle(color: fg, fontSize: 20, fontWeight: FontWeight.w800)),
+          Text(
+            b.time,
+            style: TextStyle(color: fg, fontSize: 20, fontWeight: FontWeight.w800),
+          ),
         ],
       ),
     );

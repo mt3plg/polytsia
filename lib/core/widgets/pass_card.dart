@@ -3,8 +3,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_spacing.dart';
 
-/// Картка-«пропуск»: верхня й нижня частини, розділені перфорацією з вирізами по краях.
-/// Використовується для активного бронювання та цифрового пропуска в профілі.
+// картка-пропуск з перфорацією посередині
 class PassCard extends StatelessWidget {
   const PassCard({
     super.key,
@@ -18,7 +17,7 @@ class PassCard extends StatelessWidget {
   final Widget bottom;
   final bool dark;
 
-  /// Колір фону під карткою — ним «прорізаються» напівкруглі вирізи.
+  // має збігатися з фоном, інакше вирізи видно
   final Color cutoutColor;
 
   @override
@@ -76,7 +75,7 @@ class _Perforation extends StatelessWidget {
   }
 }
 
-/// Горизонтальна пунктирна лінія по центру області малювання.
+// пунктир по центру
 class DashedLinePainter extends CustomPainter {
   const DashedLinePainter({required this.color, this.dash = 2, this.gap = 5});
 

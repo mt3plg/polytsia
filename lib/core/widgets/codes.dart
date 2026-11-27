@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Декоративний штрихкод (для пропуска та інвентарних бірок).
+// штрихкод просто для краси
 class Barcode extends StatelessWidget {
   const Barcode({super.key, this.width = 120, this.height = 36, this.color = Colors.black, this.seed = 3});
 
@@ -38,7 +38,7 @@ class _BarcodePainter extends CustomPainter {
   bool shouldRepaint(_BarcodePainter old) => old.color != color || old.seed != seed;
 }
 
-/// Декоративний QR-код 17×17 модулів (без кодування реальних даних).
+// фейковий qr, нічого не кодує
 class QrCodeMark extends StatelessWidget {
   const QrCodeMark({super.key, this.size = 56});
 

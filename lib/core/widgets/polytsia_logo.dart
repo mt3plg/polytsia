@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
 
-/// Знак «Полиці»: полиця (біла смуга), предмет на ній і помаранчева «кулька».
+// лого: полиця, предмет і помаранчева кулька
 class PolytsiaLogo extends StatelessWidget {
   const PolytsiaLogo({super.key, this.size = 44, this.showWordmark = false});
 

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// Палітра «Полиці»: теплий «папір», чорнило та один сигнальний акцент.
+// папір, чорнило і один помаранчевий акцент
 abstract final class AppColors {
   static const paper = Color(0xFFF3F1EC);
   static const surface = Color(0xFFFFFFFF);
@@ -11,7 +11,7 @@ abstract final class AppColors {
   static const accent = Color(0xFFFF5B2E);
   static const accentTint = Color(0xFFFFE4DA);
 
-  /// Приглушений текст на темних (чорнильних) картках.
+  // сірий текст на чорних картках
   static const onInkMuted = Color(0xFF9C9890);
 
   // статуси
@@ -19,7 +19,7 @@ abstract final class AppColors {
   static const warn = Color(0xFFD9950B);
   static const bad = Color(0xFFD63A2F);
 
-  // фони ілюстрацій обладнання
+  // фони під ілюстрації
   static const sky = Color(0xFFD9E3EF);
   static const sage = Color(0xFFDCE5D5);
   static const lilac = Color(0xFFE3DEEE);
