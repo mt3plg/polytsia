@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>API_KEY</key>
+	<string>AIzaSyDHYVOSw8fLyEN0AWkYqukziU-JU0cFWLI</string>
+	<key>GCM_SENDER_ID</key>
+	<string>673459761761</string>
+	<key>PLIST_VERSION</key>
+	<string>1</string>
+	<key>BUNDLE_ID</key>
+	<string>ua.lpnu.polytsia.polytsia</string>
+	<key>PROJECT_ID</key>
+	<string>polytsia-lpnu</string>
+	<key>STORAGE_BUCKET</key>
+	<string>polytsia-lpnu.firebasestorage.app</string>
+	<key>IS_ADS_ENABLED</key>
+	<false></false>
+	<key>IS_ANALYTICS_ENABLED</key>
+	<false></false>
+	<key>IS_APPINVITE_ENABLED</key>
+	<true></true>
+	<key>IS_GCM_ENABLED</key>
+	<true></true>
+	<key>IS_SIGNIN_ENABLED</key>
+	<true></true>
+	<key>GOOGLE_APP_ID</key>
+	<string>1:673459761761:ios:b0306123f2e85bf904b020</string>
+</dict>
+</plist>

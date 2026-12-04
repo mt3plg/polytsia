@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
+import '../../core/services/analytics_service.dart';
 import '../../core/widgets/brand_tab_bar.dart';
 import '../bookings/bookings_screen.dart';
 import '../catalog/catalog_screen.dart';
@@ -31,7 +33,20 @@ class _MainShellState extends State<MainShell> {
 
   late int _index = widget.initialTab;
 
-  void _select(int i) => setState(() => _index = i);
+  // вкладки не окремі маршрути, тому screen_view шлемо самі
+  static const _screenNames = ['home', 'catalog', 'bookings', 'profile'];
+
+  @override
+  void initState() {
+    super.initState();
+    context.read<AnalyticsService>().screen(_screenNames[_index]);
+  }
+
+  void _select(int i) {
+    if (i == _index) return;
+    setState(() => _index = i);
+    context.read<AnalyticsService>().screen(_screenNames[i]);
+  }
 
   @override
   Widget build(BuildContext context) {

@@ -5,7 +5,8 @@ import '../theme/app_spacing.dart';
 import '../theme/app_theme.dart';
 import 'app_icon.dart';
 
-// поле з підписом зверху, вміє показувати/ховати пароль
+// поле з підписом зверху, вміє показувати/ховати пароль.
+// всередині TextFormField, тому працює з Form і validator
 class AppTextField extends StatefulWidget {
   const AppTextField({
     super.key,
@@ -18,6 +19,10 @@ class AppTextField extends StatefulWidget {
     this.keyboardType,
     this.textInputAction,
     this.onChanged,
+    this.validator,
+    this.readOnly = false,
+    this.autofillHints,
+    this.onSubmitted,
   });
 
   final String label;
@@ -29,35 +34,25 @@ class AppTextField extends StatefulWidget {
   final TextInputType? keyboardType;
   final TextInputAction? textInputAction;
   final ValueChanged<String>? onChanged;
+  final FormFieldValidator<String>? validator;
+  final bool readOnly;
+  final Iterable<String>? autofillHints;
+  final ValueChanged<String>? onSubmitted;
 
   @override
   State<AppTextField> createState() => _AppTextFieldState();
 }
 
 class _AppTextFieldState extends State<AppTextField> {
-  late final TextEditingController _controller;
-  late final bool _ownsController;
-  final _focus = FocusNode();
   bool _obscured = true;
 
-  @override
-  void initState() {
-    super.initState();
-    _ownsController = widget.controller == null;
-    _controller = widget.controller ?? TextEditingController(text: widget.initialValue);
-    _focus.addListener(() => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _focus.dispose();
-    if (_ownsController) _controller.dispose();
-    super.dispose();
-  }
+  static OutlineInputBorder _border(Color color, [double width = 1]) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(AppRadius.field),
+    borderSide: BorderSide(color: color, width: width),
+  );
 
   @override
   Widget build(BuildContext context) {
-    final focused = _focus.hasFocus;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -65,45 +60,50 @@ class _AppTextFieldState extends State<AppTextField> {
           padding: const EdgeInsets.only(left: 2, bottom: 6),
           child: Text(widget.label.toUpperCase(), style: AppTextStyles.mono()),
         ),
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          height: 52,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: AppColors.surface,
-            borderRadius: BorderRadius.circular(AppRadius.field),
-            border: Border.all(color: focused ? AppColors.ink : AppColors.line, width: focused ? 1.4 : 1),
-          ),
-          child: Row(
-            children: [
-              if (widget.icon != null) ...[
-                AppIcon(widget.icon!, size: 20, color: AppColors.ink2),
-                const SizedBox(width: 10),
-              ],
-              Expanded(
-                child: TextField(
-                  controller: _controller,
-                  focusNode: _focus,
-                  obscureText: widget.isPassword && _obscured,
-                  keyboardType: widget.keyboardType,
-                  textInputAction: widget.textInputAction,
-                  onChanged: widget.onChanged,
-                  style: AppTextStyles.body,
-                  decoration: InputDecoration(
-                    hintText: widget.hint,
-                    hintStyle: const TextStyle(color: AppColors.ink3, fontSize: 17, fontWeight: FontWeight.w400),
-                    border: InputBorder.none,
-                    isCollapsed: true,
+        TextFormField(
+          controller: widget.controller,
+          initialValue: widget.controller == null ? widget.initialValue : null,
+          obscureText: widget.isPassword && _obscured,
+          keyboardType: widget.keyboardType,
+          textInputAction: widget.textInputAction,
+          onChanged: widget.onChanged,
+          onFieldSubmitted: widget.onSubmitted,
+          validator: widget.validator,
+          readOnly: widget.readOnly,
+          autofillHints: widget.autofillHints,
+          // помилка з’являється після першої спроби відправити, далі оновлюється під час введення
+          autovalidateMode: AutovalidateMode.onUnfocus,
+          style: AppTextStyles.body.copyWith(color: widget.readOnly ? AppColors.ink2 : AppColors.ink),
+          decoration: InputDecoration(
+            hintText: widget.hint,
+            hintStyle: const TextStyle(color: AppColors.ink3, fontSize: 17, fontWeight: FontWeight.w400),
+            filled: true,
+            fillColor: widget.readOnly ? AppColors.paper : AppColors.surface,
+            contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 15),
+            isDense: true,
+            prefixIcon: widget.icon == null
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(left: 14, right: 10),
+                    child: AppIcon(widget.icon!, size: 20, color: AppColors.ink2),
                   ),
-                ),
-              ),
-              if (widget.isPassword)
-                IconButton(
-                  tooltip: _obscured ? 'Показати пароль' : 'Приховати пароль',
-                  onPressed: () => setState(() => _obscured = !_obscured),
-                  icon: AppIcon(_obscured ? 'eye-off' : 'eye', size: 20, color: AppColors.ink3),
-                ),
-            ],
+            prefixIconConstraints: const BoxConstraints(minHeight: 20),
+            // ExcludeFocus: «далі» на клавіатурі має стрибати в наступне поле, а не на око
+            suffixIcon: widget.isPassword
+                ? ExcludeFocus(
+                    child: IconButton(
+                      tooltip: _obscured ? 'Показати пароль' : 'Приховати пароль',
+                      onPressed: () => setState(() => _obscured = !_obscured),
+                      icon: AppIcon(_obscured ? 'eye-off' : 'eye', size: 20, color: AppColors.ink3),
+                    ),
+                  )
+                : null,
+            errorMaxLines: 2,
+            errorStyle: const TextStyle(color: AppColors.bad, fontSize: 13, fontWeight: FontWeight.w500),
+            enabledBorder: _border(AppColors.line),
+            focusedBorder: _border(widget.readOnly ? AppColors.line : AppColors.ink, 1.4),
+            errorBorder: _border(AppColors.bad),
+            focusedErrorBorder: _border(AppColors.bad, 1.4),
           ),
         ),
       ],

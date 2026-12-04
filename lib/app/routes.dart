@@ -23,7 +23,7 @@ abstract final class AppRoutes {
     final Widget? page = switch (settings.name) {
       login => const LoginScreen(),
       register => const RegisterScreen(),
-      forgotPassword => const ForgotPasswordScreen(),
+      forgotPassword => ForgotPasswordScreen(initialEmail: settings.arguments as String?),
       home => const MainShell(),
       catalog => const MainShell(initialTab: MainShell.catalogTab),
       bookings => const MainShell(initialTab: MainShell.bookingsTab),

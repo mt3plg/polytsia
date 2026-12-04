@@ -1,8 +1,27 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:polytsia/app/app.dart';
+import 'package:polytsia/core/forms/validators.dart';
 import 'package:polytsia/features/auth/password_rules.dart';
+
+import 'fake_auth_repository.dart';
+
+// високий екран, щоб форма входу влізла без прокрутки
+Future<void> _pumpApp(WidgetTester tester) async {
+  tester.view.physicalSize = const Size(1200, 2600);
+  tester.view.devicePixelRatio = 2;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(PolytsiaApp(authRepository: FakeAuthRepository()));
+}
+
+Future<void> _signIn(WidgetTester tester, {String password = 'Polytsia1'}) async {
+  await tester.enterText(find.byType(EditableText).at(0), 'o.kovalenko@lpnu.ua');
+  await tester.enterText(find.byType(EditableText).at(1), password);
+  await tester.scrollUntilVisible(find.text('Увійти'), 200, scrollable: find.byType(Scrollable).first);
+  await tester.tap(find.text('Увійти'));
+  await tester.pumpAndSettle();
+}
 
 void main() {
   group('PasswordRules', () {
@@ -20,24 +39,68 @@ void main() {
     });
   });
 
-  testWidgets('«Увійти» відкриває головний екран з вкладками', (tester) async {
-    await tester.pumpWidget(const PolytsiaApp());
-    expect(find.text('Спільне обладнання'), findsOneWidget);
+  group('Validators', () {
+    test('пошта', () {
+      expect(Validators.email(''), isNotNull);
+      expect(Validators.email('name@'), isNotNull);
+      expect(Validators.email('o.kovalenko@lpnu.ua'), isNull);
+    });
 
-    await tester.scrollUntilVisible(find.text('Увійти'), 200, scrollable: find.byType(Scrollable).first);
-    await tester.tap(find.text('Увійти'));
-    await tester.pumpAndSettle();
+    test('ім’я та прізвище', () {
+      expect(Validators.fullName(''), isNotNull);
+      expect(Validators.fullName('Олександр'), isNotNull);
+      expect(Validators.fullName('Олександр Коваленко'), isNull);
+      expect(Validators.fullName('R2D2 Droid'), isNotNull);
+    });
 
-    expect(find.text('Привіт, Олександре'), findsOneWidget);
-    expect(find.text('Активне бронювання'.toUpperCase()), findsOneWidget);
-    expect(find.text('Профіль'), findsWidgets);
+    test('телефон необов’язковий, але має бути українським', () {
+      expect(Validators.phone(''), isNull);
+      expect(Validators.phone('+380 67 214 03 31'), isNull);
+      expect(Validators.phone('12345'), isNotNull);
+    });
+
+    test('повтор пароля і посилання на фото', () {
+      expect(Validators.repeat(() => 'Abcdefg1')('Abcdefg1'), isNull);
+      expect(Validators.repeat(() => 'Abcdefg1')('Abcdefg2'), isNotNull);
+      expect(Validators.httpsUrl('http://x.com/a.png'), isNotNull);
+      expect(Validators.httpsUrl('https://x.com/a.png'), isNull);
+    });
   });
 
-  testWidgets('профіль → редагування → зміна пароля', (tester) async {
-    await tester.pumpWidget(const PolytsiaApp());
+  testWidgets('порожня форма входу показує помилки під полями', (tester) async {
+    await _pumpApp(tester);
     await tester.scrollUntilVisible(find.text('Увійти'), 200, scrollable: find.byType(Scrollable).first);
     await tester.tap(find.text('Увійти'));
     await tester.pumpAndSettle();
+    expect(find.text('Вкажіть пошту'), findsOneWidget);
+    expect(find.text('Введіть пароль'), findsOneWidget);
+  });
+
+  testWidgets('реєстрація перевіряє всі поля, навіть ті, що прокрутились угору', (tester) async {
+    await _pumpApp(tester);
+    await tester.tap(find.text('Зареєструватися'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Створити акаунт'), 300, scrollable: find.byType(Scrollable).first);
+    await tester.tap(find.text('Створити акаунт'));
+    await tester.pumpAndSettle();
+    expect(find.text('Вкажіть ім’я та прізвище'), findsOneWidget);
+    expect(find.text('Вкажіть пошту'), findsOneWidget);
+    expect(find.text('Повторіть пароль'), findsOneWidget);
+  });
+
+  testWidgets('неправильний пароль → повідомлення, правильний → головна', (tester) async {
+    await _pumpApp(tester);
+    await _signIn(tester, password: 'wrong');
+    expect(find.text('Неправильна пошта або пароль.'), findsOneWidget);
+
+    await _signIn(tester);
+    expect(find.text('Привіт, Олександр'), findsOneWidget);
+    expect(find.text('Активне бронювання'.toUpperCase()), findsOneWidget);
+  });
+
+  testWidgets('профіль → редагування → зміна пароля, потім вихід', (tester) async {
+    await _pumpApp(tester);
+    await _signIn(tester);
 
     await tester.tap(find.text('Профіль').last);
     await tester.pumpAndSettle();
@@ -52,5 +115,16 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Зміна пароля'), findsOneWidget);
     expect(find.text('ПОТОЧНИЙ ПАРОЛЬ'), findsOneWidget);
+
+    // назад у профіль і вихід
+    final navigator = tester.state<NavigatorState>(find.byType(Navigator).first);
+    navigator
+      ..pop()
+      ..pop();
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(find.text('Вийти'), 200, scrollable: find.byType(Scrollable).last);
+    await tester.tap(find.text('Вийти'));
+    await tester.pumpAndSettle();
+    expect(find.text('Спільне обладнання'), findsOneWidget);
   });
 }

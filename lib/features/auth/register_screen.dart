@@ -1,17 +1,26 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../app/routes.dart';
+import '../../core/data/models.dart';
+import '../../core/forms/validators.dart';
+import '../../core/services/analytics_service.dart';
+import '../../core/services/auth_repository.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/app_text_field.dart';
+import '../../core/widgets/form_message.dart';
 import '../../core/widgets/labels.dart';
 import '../../core/widgets/screen_header.dart';
+import '../../core/widgets/user_avatar.dart';
+import '../profile/photo_picker.dart';
 import 'password_strength.dart';
 
-// реєстрація, поки без бекенду
+// реєстрація через firebase. роль і телефон поки ніде не зберігаються — це буде firestore
 class RegisterScreen extends StatefulWidget {
   const RegisterScreen({super.key});
 
@@ -21,9 +30,77 @@ class RegisterScreen extends StatefulWidget {
 
 class _RegisterScreenState extends State<RegisterScreen> {
   static const _roles = ['Студент', 'Викладач', 'Лаборант'];
+
+  // ключ живе в стані, а не в build, інакше форма губила б введене
+  final _formKey = GlobalKey<FormState>();
+  final _name = TextEditingController();
+  final _email = TextEditingController();
+  final _phone = TextEditingController();
+  final _password = TextEditingController();
+  final _repeat = TextEditingController();
   int _role = 0;
   bool _agreed = true;
-  String _password = '';
+  String? _photoUrl;
+  bool _loading = false;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    // смужка надійності оновлюється під час введення
+    _password.addListener(() => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_name, _email, _phone, _password, _repeat]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _pickPhoto() async {
+    final url = await PhotoPicker.pick(context, current: _photoUrl);
+    if (url != null) setState(() => _photoUrl = url.isEmpty ? null : url);
+  }
+
+  Future<void> _submit() async {
+    FocusScope.of(context).unfocus();
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      await context.read<AuthRepository>().signUp(
+        fullName: _name.text,
+        email: _email.text,
+        password: _password.text,
+        photoUrl: _photoUrl,
+      );
+      if (!mounted) return;
+      context.read<AnalyticsService>().signUp();
+      await showCupertinoDialog<void>(
+        context: context,
+        builder: (ctx) => CupertinoAlertDialog(
+          title: const Text('Акаунт створено'),
+          content: Text('Ми надіслали лист для підтвердження на ${_email.text.trim()}.'),
+          actions: [
+            CupertinoDialogAction(
+              isDefaultAction: true,
+              onPressed: () => Navigator.pop(ctx),
+              child: const Text('Добре'),
+            ),
+          ],
+        ),
+      );
+      if (mounted) Navigator.of(context).pushNamedAndRemoveUntil(AppRoutes.home, (_) => false);
+    } on AuthFailure catch (e) {
+      if (mounted) setState(() => _error = e.message);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -33,56 +110,87 @@ class _RegisterScreenState extends State<RegisterScreen> {
           children: [
             const CompactHeader(title: 'Реєстрація'),
             Expanded(
-              child: ListView(
-                padding: const EdgeInsets.fromLTRB(AppSpacing.l, AppSpacing.s, AppSpacing.l, AppSpacing.xl),
-                children: [
-                  const _PhotoPicker(),
-                  const SizedBox(height: 24),
-                  const MonoLabel('Я —'),
-                  const SizedBox(height: 8),
-                  Wrap(
-                    spacing: 8,
+              child: Form(
+                key: _formKey,
+                // не ListView: він знищує поля за екраном, і validate() їх би пропустив
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(AppSpacing.l, AppSpacing.s, AppSpacing.l, AppSpacing.xl),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      for (var i = 0; i < _roles.length; i++)
-                        ChoicePill(label: _roles[i], selected: _role == i, onTap: () => setState(() => _role = i)),
+                      _PhotoPicker(photoUrl: _photoUrl, initials: _initials, onTap: _pickPhoto),
+                      const SizedBox(height: 24),
+                      const MonoLabel('Я —'),
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 8,
+                        children: [
+                          for (var i = 0; i < _roles.length; i++)
+                            ChoicePill(label: _roles[i], selected: _role == i, onTap: () => setState(() => _role = i)),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      AppTextField(
+                        label: 'Ім’я та прізвище',
+                        icon: 'user',
+                        hint: 'Олександр Коваленко',
+                        controller: _name,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.name],
+                        validator: Validators.fullName,
+                        onChanged: (_) => setState(() {}),
+                      ),
+                      const SizedBox(height: 14),
+                      AppTextField(
+                        label: 'Пошта',
+                        icon: 'mail',
+                        hint: 'name@lpnu.ua',
+                        controller: _email,
+                        keyboardType: TextInputType.emailAddress,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.email],
+                        validator: Validators.email,
+                      ),
+                      const SizedBox(height: 14),
+                      AppTextField(
+                        label: 'Телефон',
+                        icon: 'phone',
+                        hint: '+380',
+                        controller: _phone,
+                        keyboardType: TextInputType.phone,
+                        textInputAction: TextInputAction.next,
+                        validator: Validators.phone,
+                      ),
+                      const SizedBox(height: 14),
+                      AppTextField(
+                        label: 'Пароль',
+                        icon: 'lock',
+                        hint: 'Мінімум 8 символів',
+                        controller: _password,
+                        isPassword: true,
+                        textInputAction: TextInputAction.next,
+                        autofillHints: const [AutofillHints.newPassword],
+                        validator: Validators.newPassword,
+                      ),
+                      const SizedBox(height: 10),
+                      PasswordStrength(password: _password.text),
+                      const SizedBox(height: 14),
+                      AppTextField(
+                        label: 'Повторіть пароль',
+                        icon: 'key-round',
+                        controller: _repeat,
+                        isPassword: true,
+                        textInputAction: TextInputAction.done,
+                        validator: Validators.repeat(() => _password.text),
+                      ),
+                      const SizedBox(height: 18),
+                      _Agreement(value: _agreed, onChanged: (v) => setState(() => _agreed = v)),
+                      if (_error != null) ...[const SizedBox(height: 18), FormMessage(_error!)],
+                      const SizedBox(height: 24),
+                      AppButton(label: 'Створити акаунт', loading: _loading, onPressed: _agreed ? _submit : null),
                     ],
                   ),
-                  const SizedBox(height: 20),
-                  const AppTextField(
-                    label: 'Ім’я та прізвище',
-                    icon: 'user',
-                    hint: 'Олександр Коваленко',
-                    textInputAction: TextInputAction.next,
-                  ),
-                  const SizedBox(height: 14),
-                  const AppTextField(
-                    label: 'Пошта',
-                    icon: 'mail',
-                    hint: 'name@lpnu.ua',
-                    keyboardType: TextInputType.emailAddress,
-                  ),
-                  const SizedBox(height: 14),
-                  const AppTextField(label: 'Телефон', icon: 'phone', hint: '+380', keyboardType: TextInputType.phone),
-                  const SizedBox(height: 14),
-                  AppTextField(
-                    label: 'Пароль',
-                    icon: 'lock',
-                    hint: 'Мінімум 8 символів',
-                    isPassword: true,
-                    onChanged: (v) => setState(() => _password = v),
-                  ),
-                  const SizedBox(height: 10),
-                  PasswordStrength(password: _password),
-                  const SizedBox(height: 18),
-                  _Agreement(value: _agreed, onChanged: (v) => setState(() => _agreed = v)),
-                  const SizedBox(height: 24),
-                  AppButton(
-                    label: 'Створити акаунт',
-                    onPressed: _agreed
-                        ? () => Navigator.of(context).pushNamedAndRemoveUntil(AppRoutes.home, (_) => false)
-                        : null,
-                  ),
-                ],
+                ),
               ),
             ),
           ],
@@ -90,55 +198,72 @@ class _RegisterScreenState extends State<RegisterScreen> {
       ),
     );
   }
+
+  String get _initials => AppUser(uid: '', email: '', displayName: _name.text).initials;
 }
 
 class _PhotoPicker extends StatelessWidget {
-  const _PhotoPicker();
+  const _PhotoPicker({required this.photoUrl, required this.initials, required this.onTap});
+
+  final String? photoUrl;
+  final String initials;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Stack(
-        clipBehavior: Clip.none,
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: 'Вибрати фото профілю',
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Row(
         children: [
-          Container(
-            width: 80,
-            height: 80,
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              shape: BoxShape.circle,
-              border: Border.all(color: AppColors.ink, width: 1.5),
-            ),
-            child: const Center(child: AppIcon('camera', size: 26)),
-          ),
-          Positioned(
-            right: -2,
-            bottom: -2,
-            child: Container(
-              width: 28,
-              height: 28,
-              decoration: BoxDecoration(
-                color: AppColors.accent,
-                shape: BoxShape.circle,
-                border: Border.all(color: AppColors.paper, width: 2),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              if (photoUrl != null)
+                UserAvatar(initials: initials, photoUrl: photoUrl, size: 80)
+              else
+                Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: AppColors.surface,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.ink, width: 1.5),
+                  ),
+                  child: const Center(child: AppIcon('camera', size: 26)),
+                ),
+              Positioned(
+                right: -2,
+                bottom: -2,
+                child: Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    color: AppColors.accent,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: AppColors.paper, width: 2),
+                  ),
+                  child: Center(child: AppIcon(photoUrl == null ? 'plus' : 'pencil', size: 14, color: Colors.white)),
+                ),
               ),
-              child: const Center(child: AppIcon('plus', size: 16, color: Colors.white)),
+            ],
+          ),
+          const SizedBox(width: 18),
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Фото профілю', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+                SizedBox(height: 4),
+                Text('Допоможе лаборанту впізнати вас під час видачі', style: AppTextStyles.small),
+              ],
             ),
           ),
         ],
       ),
-      const SizedBox(width: 18),
-      const Expanded(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text('Фото профілю', style: TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-            SizedBox(height: 4),
-            Text('Допоможе лаборанту впізнати вас під час видачі', style: AppTextStyles.small),
-          ],
-        ),
-      ),
-    ],
+    ),
   );
 }
 

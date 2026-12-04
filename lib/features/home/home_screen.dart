@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../core/data/mock_data.dart';
+import '../../core/data/models.dart';
+import '../../core/services/auth_repository.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
@@ -12,7 +15,7 @@ import '../../core/widgets/pass_card.dart';
 import '../../core/widgets/polytsia_logo.dart';
 import '../../core/widgets/round_icon_button.dart';
 
-// головна, дані з MockData
+// головна: ім’я з firebase auth, решта з MockData
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key, required this.onOpenCatalog, required this.onOpenBookings});
 
@@ -42,7 +45,6 @@ class HomeScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const user = MockData.user;
     return SafeArea(
       bottom: false,
       child: ListView(
@@ -58,7 +60,7 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(height: 20),
           MonoLabel(_today()),
           const SizedBox(height: 4),
-          Text('Привіт, ${user.vocativeName}', style: AppTextStyles.title),
+          _Greeting(repo: context.read<AuthRepository>()),
           const SizedBox(height: 18),
           const _ActiveBookingCard(),
           const SizedBox(height: 28),
@@ -160,5 +162,19 @@ class _SectionTitle extends StatelessWidget {
           ),
         ),
     ],
+  );
+}
+
+// вітання оновиться само, якщо ім’я змінили в профілі
+class _Greeting extends StatelessWidget {
+  const _Greeting({required this.repo});
+
+  final AuthRepository repo;
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder<AppUser?>(
+    stream: repo.userChanges(),
+    initialData: repo.currentUser,
+    builder: (_, s) => Text('Привіт, ${s.data?.firstName ?? 'друже'}', style: AppTextStyles.title),
   );
 }

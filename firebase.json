@@ -1,0 +1,27 @@
+{
+  "auth": {
+    "providers": {
+      "emailPassword": true
+    }
+  },
+  "flutter": {
+    "platforms": {
+      "ios": {
+        "default": {
+          "projectId": "polytsia-lpnu",
+          "appId": "1:673459761761:ios:b0306123f2e85bf904b020",
+          "uploadDebugSymbols": true,
+          "fileOutput": "ios/Runner/GoogleService-Info.plist"
+        }
+      },
+      "dart": {
+        "lib/firebase_options.dart": {
+          "projectId": "polytsia-lpnu",
+          "configurations": {
+            "ios": "1:673459761761:ios:b0306123f2e85bf904b020"
+          }
+        }
+      }
+    }
+  }
+}

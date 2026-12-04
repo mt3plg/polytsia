@@ -1,7 +1,13 @@
+import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../app/routes.dart';
 import '../../core/data/mock_data.dart';
+import '../../core/data/models.dart';
+import '../../core/services/auth_repository.dart';
+import '../../core/services/crash_reporter.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
@@ -11,92 +17,150 @@ import '../../core/widgets/labels.dart';
 import '../../core/widgets/menu_group.dart';
 import '../../core/widgets/pass_card.dart';
 import '../../core/widgets/screen_header.dart';
+import '../../core/widgets/user_avatar.dart';
 
-// профіль: пропуск, статистика, меню
+// профіль: пропуск, статистика, меню. ім’я і фото — з firebase auth
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
+  Future<void> _verifyEmail(BuildContext context, AppUser user) async {
+    String title = 'Лист надіслано';
+    String text = 'Перейдіть за посиланням у листі на ${user.email}.';
+    try {
+      await context.read<AuthRepository>().sendEmailVerification();
+    } on AuthFailure catch (e) {
+      title = 'Не вдалося надіслати';
+      text = e.message;
+    }
+    if (context.mounted) await _alert(context, title, text);
+  }
+
+  Future<void> _testError(BuildContext context) async {
+    await context.read<CrashReporter>().sendTestError();
+    if (context.mounted) {
+      await _alert(context, 'Помилку записано', 'Звіт з’явиться в Firebase Crashlytics протягом кількох хвилин.');
+    }
+  }
+
+  static Future<void> _alert(BuildContext context, String title, String text) => showCupertinoDialog<void>(
+    context: context,
+    builder: (ctx) => CupertinoAlertDialog(
+      title: Text(title),
+      content: Text(text),
+      actions: [
+        CupertinoDialogAction(isDefaultAction: true, onPressed: () => Navigator.pop(ctx), child: const Text('Добре')),
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    const user = MockData.user;
-    return SafeArea(
-      bottom: false,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.l, AppSpacing.s, AppSpacing.l, AppSpacing.tabBarInset),
-        children: [
-          const LargeHeader(title: 'Профіль', overline: 'Обліковий запис'),
-          const SizedBox(height: 16),
-          // тап по пропуску = редагування, окремі кнопки не потрібні
-          Semantics(
-            button: true,
-            label: 'Редагувати профіль',
-            child: GestureDetector(
-              onTap: () => Navigator.of(context).pushNamed(AppRoutes.editProfile),
-              child: const _MemberPass(),
-            ),
-          ),
-          const SizedBox(height: 16),
-          const _Stats(),
-          const SizedBox(height: 16),
-          MenuGroup(
+    final repo = context.read<AuthRepository>();
+    // перебудовується, коли змінили ім’я чи фото
+    return StreamBuilder<AppUser?>(
+      stream: repo.userChanges(),
+      initialData: repo.currentUser,
+      builder: (context, snapshot) {
+        final user = snapshot.data;
+        if (user == null) return const SizedBox.shrink();
+        return SafeArea(
+          bottom: false,
+          child: ListView(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.l, AppSpacing.s, AppSpacing.l, AppSpacing.tabBarInset),
             children: [
-              MenuRow(
-                icon: 'log-out',
-                label: 'Вийти',
-                destructive: true,
-                showChevron: false,
-                onTap: () =>
-                    Navigator.of(context, rootNavigator: true).pushNamedAndRemoveUntil(AppRoutes.login, (_) => false),
+              const LargeHeader(title: 'Профіль', overline: 'Обліковий запис'),
+              const SizedBox(height: 16),
+              // тап по пропуску = редагування, окремі кнопки не потрібні
+              Semantics(
+                button: true,
+                label: 'Редагувати профіль',
+                child: GestureDetector(
+                  onTap: () => Navigator.of(context).pushNamed(AppRoutes.editProfile),
+                  child: _MemberPass(user: user),
+                ),
               ),
+              const SizedBox(height: 16),
+              const _Stats(),
+              const SizedBox(height: 16),
+              MenuGroup(
+                children: [
+                  if (!user.emailVerified)
+                    MenuRow(
+                      icon: 'mail-check',
+                      label: 'Підтвердити пошту',
+                      badge: 1,
+                      onTap: () => _verifyEmail(context, user),
+                    ),
+                  MenuRow(
+                    icon: 'log-out',
+                    label: 'Вийти',
+                    destructive: true,
+                    showChevron: false,
+                    // на екран входу перекине слухач у PolytsiaApp
+                    onTap: repo.signOut,
+                  ),
+                ],
+              ),
+              if (MockData.user.isAdmin) ...[
+                const SizedBox(height: 24),
+                const Padding(padding: EdgeInsets.only(left: 2, bottom: 8), child: MonoLabel('Адміністрування')),
+                const MenuGroup(
+                  children: [
+                    MenuRow(icon: 'wrench', label: 'Обладнання', value: '128'),
+                    MenuRow(icon: 'inbox', label: 'Заявки', badge: 5),
+                  ],
+                ),
+              ],
+              // лише в debug-збірці, для перевірки crashlytics
+              if (kDebugMode) ...[
+                const SizedBox(height: 24),
+                const Padding(padding: EdgeInsets.only(left: 2, bottom: 8), child: MonoLabel('Для розробника')),
+                MenuGroup(
+                  children: [
+                    MenuRow(icon: 'bug', label: 'Надіслати тестову помилку', onTap: () => _testError(context)),
+                    MenuRow(
+                      icon: 'triangle-alert',
+                      label: 'Аварійне завершення',
+                      destructive: true,
+                      showChevron: false,
+                      onTap: context.read<CrashReporter>().crash,
+                    ),
+                  ],
+                ),
+              ],
             ],
           ),
-          if (user.isAdmin) ...[
-            const SizedBox(height: 24),
-            const Padding(padding: EdgeInsets.only(left: 2, bottom: 8), child: MonoLabel('Адміністрування')),
-            const MenuGroup(
-              children: [
-                MenuRow(icon: 'wrench', label: 'Обладнання', value: '128'),
-                MenuRow(icon: 'inbox', label: 'Заявки', badge: 5),
-              ],
-            ),
-          ],
-        ],
-      ),
+        );
+      },
     );
   }
 }
 
 class _MemberPass extends StatelessWidget {
-  const _MemberPass();
+  const _MemberPass({required this.user});
+
+  final AppUser user;
 
   @override
   Widget build(BuildContext context) {
-    const user = MockData.user;
+    const stub = MockData.user;
     return PassCard(
       top: Row(
         children: [
-          Container(
-            width: 56,
-            height: 56,
-            decoration: const BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
-            alignment: Alignment.center,
-            child: Text(
-              user.initials,
-              style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800),
-            ),
-          ),
+          UserAvatar(initials: user.initials, photoUrl: user.photoUrl),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  user.fullName,
+                  user.name,
                   style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w800),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  '${user.group} · ${user.role}',
+                  user.email,
+                  overflow: TextOverflow.ellipsis,
                   style: AppTextStyles.mono(size: 13, color: AppColors.onInkMuted).copyWith(letterSpacing: 0),
                 ),
               ],
@@ -122,6 +186,7 @@ class _MemberPass extends StatelessWidget {
                     weight: FontWeight.w600,
                   ).copyWith(letterSpacing: 0),
                 ),
+                Text('${stub.group} · ${stub.role}', style: AppTextStyles.mono(size: 11, color: AppColors.onInkMuted)),
               ],
             ),
           ),

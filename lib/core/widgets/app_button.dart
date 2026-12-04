@@ -14,6 +14,7 @@ class AppButton extends StatelessWidget {
     this.variant = AppButtonVariant.ink,
     this.icon,
     this.expand = true,
+    this.loading = false,
   });
 
   final String label;
@@ -21,6 +22,9 @@ class AppButton extends StatelessWidget {
   final AppButtonVariant variant;
   final String? icon;
   final bool expand;
+
+  // поки йде запит: крутилка і кнопка не натискається (без подвійної відправки)
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -30,13 +34,13 @@ class AppButton extends StatelessWidget {
       AppButtonVariant.ghost => (AppColors.surface, AppColors.ink, AppColors.line),
       AppButtonVariant.danger => (AppColors.surface, AppColors.bad, AppColors.line),
     };
-    final enabled = onPressed != null;
+    final enabled = onPressed != null && !loading;
 
     final button = Material(
-      color: enabled ? bg : bg.withValues(alpha: 0.35),
+      color: enabled || loading ? bg : bg.withValues(alpha: 0.35),
       shape: StadiumBorder(side: border == null ? BorderSide.none : BorderSide(color: border)),
       child: InkWell(
-        onTap: onPressed,
+        onTap: enabled ? onPressed : null,
         customBorder: const StadiumBorder(),
         child: SizedBox(
           height: 54,
@@ -44,9 +48,16 @@ class AppButton extends StatelessWidget {
             mainAxisSize: expand ? MainAxisSize.max : MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              if (loading) ...[
+                SizedBox.square(dimension: 20, child: CircularProgressIndicator(strokeWidth: 2.2, color: fg)),
+                const SizedBox(width: 10),
+              ],
               if (!expand) const SizedBox(width: 24),
-              if (icon != null) ...[AppIcon(icon!, size: 20, color: fg), const SizedBox(width: 8)],
-              Text(label, style: TextStyle(color: fg, fontSize: 17, fontWeight: FontWeight.w700)),
+              if (icon != null && !loading) ...[AppIcon(icon!, size: 20, color: fg), const SizedBox(width: 8)],
+              Text(
+                label,
+                style: TextStyle(color: fg, fontSize: 17, fontWeight: FontWeight.w700),
+              ),
               if (!expand) const SizedBox(width: 24),
             ],
           ),
