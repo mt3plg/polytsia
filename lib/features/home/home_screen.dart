@@ -8,6 +8,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/codes.dart';
+import '../../core/widgets/coming_soon.dart';
 import '../../core/widgets/equipment_card.dart';
 import '../../core/widgets/equipment_illustration.dart';
 import '../../core/widgets/labels.dart';
@@ -54,7 +55,12 @@ class HomeScreen extends StatelessWidget {
             children: [
               const PolytsiaLogo(size: 38),
               const Spacer(),
-              RoundIconButton(icon: 'bell', showDot: true, tooltip: 'Сповіщення', onPressed: () {}),
+              RoundIconButton(
+                icon: 'bell',
+                showDot: true,
+                tooltip: 'Сповіщення',
+                onPressed: () => showComingSoon(context, 'Сповіщення'),
+              ),
             ],
           ),
           const SizedBox(height: 20),

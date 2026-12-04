@@ -27,7 +27,11 @@ abstract interface class AuthRepository {
 
   Future<void> sendPasswordReset({required String email});
 
-  Future<void> sendEmailVerification();
+  // false — пошту вже підтверджено, лист не потрібен
+  Future<bool> sendEmailVerification();
+
+  // підтягнути свіжі дані акаунта (наприклад, після підтвердження пошти)
+  Future<void> refresh();
 
   Future<void> updateProfile({required String fullName, String? photoUrl});
 

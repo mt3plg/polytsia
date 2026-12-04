@@ -44,6 +44,8 @@ class _MainShellState extends State<MainShell> {
 
   void _select(int i) {
     if (i == _index) return;
+    // клавіатура з пошуку каталогу не має їхати на іншу вкладку
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => _index = i);
     context.read<AnalyticsService>().screen(_screenNames[i]);
   }

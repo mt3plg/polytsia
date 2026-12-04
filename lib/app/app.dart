@@ -27,7 +27,7 @@ class PolytsiaApp extends StatefulWidget {
   State<PolytsiaApp> createState() => _PolytsiaAppState();
 }
 
-class _PolytsiaAppState extends State<PolytsiaApp> {
+class _PolytsiaAppState extends State<PolytsiaApp> with WidgetsBindingObserver {
   final _navigatorKey = GlobalKey<NavigatorState>();
   late final StreamSubscription<AppUser?> _session;
   late String? _uid = widget.authRepository.currentUser?.uid;
@@ -35,6 +35,7 @@ class _PolytsiaAppState extends State<PolytsiaApp> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _tag(_uid);
     _session = widget.authRepository.userChanges().listen((user) {
       final wasSignedIn = _uid != null;
@@ -53,8 +54,29 @@ class _PolytsiaAppState extends State<PolytsiaApp> {
     widget.crashReporter.setUser(uid);
   }
 
+  // повернулись у застосунок (наприклад, з пошти після підтвердження) — оновлюємо дані акаунта
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _uid != null) widget.authRepository.refresh();
+  }
+
+  // стартовий стек: або вхід, або головна, без екрана входу під головною.
+  // flutter run --route /profile/change-password теж працює
+  List<Route<dynamic>> _initialRoutes(String requested) {
+    final names = _uid == null
+        ? [AppRoutes.login, if (requested == AppRoutes.register || requested == AppRoutes.forgotPassword) requested]
+        : switch (requested) {
+            AppRoutes.catalog || AppRoutes.bookings || AppRoutes.profile => [requested],
+            AppRoutes.editProfile => [AppRoutes.profile, AppRoutes.editProfile],
+            AppRoutes.changePassword => [AppRoutes.profile, AppRoutes.editProfile, AppRoutes.changePassword],
+            _ => [AppRoutes.home],
+          };
+    return [for (final name in names) AppRoutes.onGenerateRoute(RouteSettings(name: name))!];
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _session.cancel();
     super.dispose();
   }
@@ -74,7 +96,7 @@ class _PolytsiaAppState extends State<PolytsiaApp> {
         navigatorKey: _navigatorKey,
         navigatorObservers: widget.analytics.observers,
         // відновлення сеансу: firebase пам’ятає користувача між запусками
-        initialRoute: _uid == null ? AppRoutes.login : AppRoutes.home,
+        onGenerateInitialRoutes: _initialRoutes,
         onGenerateRoute: AppRoutes.onGenerateRoute,
       ),
     );

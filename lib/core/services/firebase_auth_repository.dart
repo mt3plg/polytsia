@@ -25,7 +25,13 @@ class FirebaseAuthRepository implements AuthRepository {
         final user = cred.user!;
         await user.updateDisplayName(fullName.trim());
         if (photoUrl != null) await user.updatePhotoURL(photoUrl);
-        await user.sendEmailVerification();
+        // акаунт уже створено, тож якщо лист не пішов — не валимо реєстрацію,
+        // його можна надіслати ще раз з профілю
+        try {
+          await user.sendEmailVerification();
+        } on FirebaseAuthException catch (e, st) {
+          await FirebaseCrashlytics.instance.recordError(e, st, reason: 'verification email', fatal: false);
+        }
         await user.reload();
       });
 
@@ -38,7 +44,35 @@ class FirebaseAuthRepository implements AuthRepository {
       _guard(() => _auth.sendPasswordResetEmail(email: email.trim()));
 
   @override
-  Future<void> sendEmailVerification() => _guard(() => _requireUser().sendEmailVerification());
+  Future<bool> sendEmailVerification() async {
+    var sent = false;
+    await _guard(() async {
+      final user = _requireUser();
+      // користувач міг уже перейти за посиланням, а застосунок про це ще не знає
+      await user.reload();
+      if (_auth.currentUser?.emailVerified ?? false) return;
+      await user.sendEmailVerification();
+      sent = true;
+    });
+    return sent;
+  }
+
+  @override
+  Future<void> refresh() async {
+    final user = _auth.currentUser;
+    if (user == null) return;
+    try {
+      // reload сам повідомляє userChanges, тож екрани оновляться
+      await user.reload();
+    } on FirebaseAuthException catch (e) {
+      // акаунт видалили або вимкнули — firebase уже не впустить, виходимо
+      if (e.code == 'user-not-found' || e.code == 'user-disabled' || e.code == 'user-token-expired') {
+        await _auth.signOut();
+      }
+    } catch (_) {
+      // без мережі просто лишаємо старі дані
+    }
+  }
 
   @override
   Future<void> updateProfile({required String fullName, String? photoUrl}) => _guard(() async {

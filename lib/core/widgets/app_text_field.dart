@@ -45,6 +45,15 @@ class AppTextField extends StatefulWidget {
 
 class _AppTextFieldState extends State<AppTextField> {
   bool _obscured = true;
+  final _fieldKey = GlobalKey<FormFieldState<String>>();
+
+  // якщо під полем уже висить помилка — перевіряємо знову на кожну зміну,
+  // щоб вона зникла, щойно введене стало правильним
+  void _changed(String value) {
+    final field = _fieldKey.currentState;
+    if (field != null && field.hasError) field.validate();
+    widget.onChanged?.call(value);
+  }
 
   static OutlineInputBorder _border(Color color, [double width = 1]) => OutlineInputBorder(
     borderRadius: BorderRadius.circular(AppRadius.field),
@@ -61,12 +70,13 @@ class _AppTextFieldState extends State<AppTextField> {
           child: Text(widget.label.toUpperCase(), style: AppTextStyles.mono()),
         ),
         TextFormField(
+          key: _fieldKey,
           controller: widget.controller,
           initialValue: widget.controller == null ? widget.initialValue : null,
           obscureText: widget.isPassword && _obscured,
           keyboardType: widget.keyboardType,
           textInputAction: widget.textInputAction,
-          onChanged: widget.onChanged,
+          onChanged: _changed,
           onFieldSubmitted: widget.onSubmitted,
           validator: widget.validator,
           readOnly: widget.readOnly,

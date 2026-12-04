@@ -73,7 +73,8 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
     super.dispose();
   }
 
-  String get _countdown => '0:${_secondsLeft.toString().padLeft(2, '0')}';
+  // 60 → «1:00», 59 → «0:59»
+  String get _countdown => '${_secondsLeft ~/ 60}:${(_secondsLeft % 60).toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) {

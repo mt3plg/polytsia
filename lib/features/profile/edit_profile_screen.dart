@@ -22,7 +22,7 @@ import '../../core/widgets/user_avatar.dart';
 import 'photo_picker.dart';
 
 // редагування профілю: ім’я і фото йдуть у firebase auth.
-// телефон і група — заглушка, поки нема firestore
+// телефон і групу firebase auth не зберігає, тож поки лише показуємо (до firestore)
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
 
@@ -111,15 +111,22 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       // пошта — це логін, її тут не міняємо
                       AppTextField(label: 'Пошта', icon: 'mail', initialValue: _user.email, readOnly: true),
                       const SizedBox(height: 14),
-                      AppTextField(
-                        label: 'Телефон',
-                        icon: 'phone',
-                        initialValue: MockData.user.phone,
-                        keyboardType: TextInputType.phone,
-                        validator: Validators.phone,
-                      ),
+                      AppTextField(label: 'Телефон', icon: 'phone', initialValue: MockData.user.phone, readOnly: true),
                       const SizedBox(height: 14),
-                      AppTextField(label: 'Група', icon: 'graduation-cap', initialValue: MockData.user.group),
+                      AppTextField(
+                        label: 'Група',
+                        icon: 'graduation-cap',
+                        initialValue: MockData.user.group,
+                        readOnly: true,
+                      ),
+                      const SizedBox(height: 8),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 2),
+                        child: Text(
+                          'Телефон і група поки лише для перегляду.',
+                          style: AppTextStyles.small.copyWith(color: AppColors.ink3),
+                        ),
+                      ),
                       const SizedBox(height: 24),
                       const Padding(padding: EdgeInsets.only(left: 2, bottom: 8), child: MonoLabel('Безпека')),
                       MenuGroup(

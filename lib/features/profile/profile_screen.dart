@@ -13,6 +13,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/codes.dart';
+import '../../core/widgets/coming_soon.dart';
 import '../../core/widgets/labels.dart';
 import '../../core/widgets/menu_group.dart';
 import '../../core/widgets/pass_card.dart';
@@ -20,17 +21,30 @@ import '../../core/widgets/screen_header.dart';
 import '../../core/widgets/user_avatar.dart';
 
 // профіль: пропуск, статистика, меню. ім’я і фото — з firebase auth
-class ProfileScreen extends StatelessWidget {
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  bool _verifying = false;
+
   Future<void> _verifyEmail(BuildContext context, AppUser user) async {
-    String title = 'Лист надіслано';
-    String text = 'Перейдіть за посиланням у листі на ${user.email}.';
+    // поки йде запит, повторне натискання нічого не робить
+    if (_verifying) return;
+    setState(() => _verifying = true);
+    String title, text;
     try {
-      await context.read<AuthRepository>().sendEmailVerification();
+      final sent = await context.read<AuthRepository>().sendEmailVerification();
+      title = sent ? 'Лист надіслано' : 'Пошту підтверджено';
+      text = sent ? 'Перейдіть за посиланням у листі на ${user.email}.' : 'Дякуємо, вашу пошту вже підтверджено.';
     } on AuthFailure catch (e) {
       title = 'Не вдалося надіслати';
       text = e.message;
+    } finally {
+      if (mounted) setState(() => _verifying = false);
     }
     if (context.mounted) await _alert(context, title, text);
   }
@@ -40,6 +54,27 @@ class ProfileScreen extends StatelessWidget {
     if (context.mounted) {
       await _alert(context, 'Помилку записано', 'Звіт з’явиться в Firebase Crashlytics протягом кількох хвилин.');
     }
+  }
+
+  // випадковий дотик не має вбивати застосунок
+  Future<void> _confirmCrash(BuildContext context) async {
+    final reporter = context.read<CrashReporter>();
+    final ok = await showCupertinoDialog<bool>(
+      context: context,
+      builder: (ctx) => CupertinoAlertDialog(
+        title: const Text('Аварійне завершення'),
+        content: const Text('Застосунок закриється, звіт піде в Crashlytics після наступного запуску.'),
+        actions: [
+          CupertinoDialogAction(onPressed: () => Navigator.pop(ctx, false), child: const Text('Скасувати')),
+          CupertinoDialogAction(
+            isDestructiveAction: true,
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Завершити'),
+          ),
+        ],
+      ),
+    );
+    if (ok ?? false) reporter.crash();
   }
 
   static Future<void> _alert(BuildContext context, String title, String text) => showCupertinoDialog<void>(
@@ -89,6 +124,7 @@ class ProfileScreen extends StatelessWidget {
                       icon: 'mail-check',
                       label: 'Підтвердити пошту',
                       badge: 1,
+                      loading: _verifying,
                       onTap: () => _verifyEmail(context, user),
                     ),
                   MenuRow(
@@ -104,10 +140,15 @@ class ProfileScreen extends StatelessWidget {
               if (MockData.user.isAdmin) ...[
                 const SizedBox(height: 24),
                 const Padding(padding: EdgeInsets.only(left: 2, bottom: 8), child: MonoLabel('Адміністрування')),
-                const MenuGroup(
+                MenuGroup(
                   children: [
-                    MenuRow(icon: 'wrench', label: 'Обладнання', value: '128'),
-                    MenuRow(icon: 'inbox', label: 'Заявки', badge: 5),
+                    MenuRow(
+                      icon: 'wrench',
+                      label: 'Обладнання',
+                      value: '128',
+                      onTap: () => showComingSoon(context, 'Керування обладнанням'),
+                    ),
+                    MenuRow(icon: 'inbox', label: 'Заявки', badge: 5, onTap: () => showComingSoon(context, 'Заявки')),
                   ],
                 ),
               ],
@@ -123,7 +164,7 @@ class ProfileScreen extends StatelessWidget {
                       label: 'Аварійне завершення',
                       destructive: true,
                       showChevron: false,
-                      onTap: context.read<CrashReporter>().crash,
+                      onTap: () => _confirmCrash(context),
                     ),
                   ],
                 ),

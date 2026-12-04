@@ -1,3 +1,4 @@
+import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_colors.dart';
@@ -41,6 +42,7 @@ class MenuRow extends StatelessWidget {
     this.badge,
     this.destructive = false,
     this.showChevron = true,
+    this.loading = false,
   });
 
   final String icon;
@@ -50,6 +52,9 @@ class MenuRow extends StatelessWidget {
   final int? badge;
   final bool destructive;
   final bool showChevron;
+
+  // крутилка замість бейджа, поки йде запит
+  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +71,9 @@ class MenuRow extends StatelessWidget {
             Expanded(child: Text(label, style: AppTextStyles.body.copyWith(color: color))),
             if (value != null)
               Text(value!, style: AppTextStyles.mono(size: 15, color: AppColors.ink2).copyWith(letterSpacing: 0)),
-            if (badge != null)
+            if (loading)
+              const CupertinoActivityIndicator(radius: 9)
+            else if (badge != null)
               Container(
                 constraints: const BoxConstraints(minWidth: 24),
                 height: 22,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:polytsia/app/app.dart';
+import 'package:polytsia/core/data/models.dart';
 import 'package:polytsia/core/forms/validators.dart';
 import 'package:polytsia/features/auth/password_rules.dart';
 
@@ -74,6 +75,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Вкажіть пошту'), findsOneWidget);
     expect(find.text('Введіть пароль'), findsOneWidget);
+
+    // помилка зникає під час введення, без виходу з поля
+    await tester.enterText(find.byType(EditableText).at(1), 'Polytsia1');
+    await tester.pump();
+    expect(find.text('Введіть пароль'), findsNothing);
+    expect(find.text('Вкажіть пошту'), findsOneWidget);
   });
 
   testWidgets('реєстрація перевіряє всі поля, навіть ті, що прокрутились угору', (tester) async {
@@ -126,5 +133,32 @@ void main() {
     await tester.tap(find.text('Вийти'));
     await tester.pumpAndSettle();
     expect(find.text('Спільне обладнання'), findsOneWidget);
+  });
+  testWidgets('збережена сесія відкриває головну без екрана входу під нею', (tester) async {
+    tester.view.physicalSize = const Size(1200, 2600);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    const user = AppUser(uid: 'uid-restored-test', email: 'o.kovalenko@lpnu.ua', displayName: 'Олександр Коваленко');
+    await tester.pumpWidget(PolytsiaApp(authRepository: FakeAuthRepository(signedIn: user)));
+    await tester.pumpAndSettle();
+    expect(find.text('Привіт, Олександр'), findsOneWidget);
+    expect(tester.state<NavigatorState>(find.byType(Navigator).first).canPop(), isFalse);
+
+    // кнопки-заглушки не мовчать
+    await tester.tap(find.byTooltip('Сповіщення'));
+    await tester.pump();
+    expect(find.text('Сповіщення — розділ у розробці'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 3));
+
+    // пошук у каталозі
+    await tester.tap(find.text('Каталог').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(EditableText).first, 'epson');
+    await tester.pumpAndSettle();
+    expect(find.text('Epson EB-X49'), findsOneWidget);
+    expect(find.text('Canon EOS R6'), findsNothing);
+    await tester.enterText(find.byType(EditableText).first, 'нема такого');
+    await tester.pumpAndSettle();
+    expect(find.text('Нічого не знайдено'), findsOneWidget);
   });
 }

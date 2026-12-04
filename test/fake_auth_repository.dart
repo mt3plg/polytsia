@@ -48,7 +48,10 @@ class FakeAuthRepository implements AuthRepository {
   Future<void> sendPasswordReset({required String email}) async {}
 
   @override
-  Future<void> sendEmailVerification() async {}
+  Future<bool> sendEmailVerification() async => true;
+
+  @override
+  Future<void> refresh() async {}
 
   @override
   Future<void> updateProfile({required String fullName, String? photoUrl}) async =>

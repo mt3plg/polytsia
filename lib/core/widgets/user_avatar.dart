@@ -21,7 +21,8 @@ class UserAvatar extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: const BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
+      // без ініціалів (сітка аватарок) — нейтральне тло, щоб не виглядало як помилка
+      decoration: BoxDecoration(color: initials.isEmpty ? AppColors.line : AppColors.accent, shape: BoxShape.circle),
       clipBehavior: Clip.antiAlias,
       child: photoUrl == null
           ? fallback
