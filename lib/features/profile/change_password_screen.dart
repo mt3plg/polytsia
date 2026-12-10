@@ -1,10 +1,10 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../app/routes.dart';
+import '../../core/data/repositories/auth_repository.dart';
 import '../../core/forms/validators.dart';
 import '../../core/services/analytics_service.dart';
-import '../../core/services/auth_repository.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
@@ -13,26 +13,36 @@ import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/form_message.dart';
 import '../../core/widgets/labels.dart';
+import '../../core/widgets/notice.dart';
 import '../../core/widgets/screen_header.dart';
-import '../../app/routes.dart';
 import '../auth/password_rules.dart';
 import '../auth/password_strength.dart';
+import 'bloc/change_password_cubit.dart';
 
-// зміна пароля: спершу повторний вхід поточним паролем, потім updatePassword
-class ChangePasswordScreen extends StatefulWidget {
+// зміна пароля: ChangePasswordCubit спершу повторно автентифікує поточним паролем, потім змінює
+class ChangePasswordScreen extends StatelessWidget {
   const ChangePasswordScreen({super.key});
 
   @override
-  State<ChangePasswordScreen> createState() => _ChangePasswordScreenState();
+  Widget build(BuildContext context) => BlocProvider(
+    create: (context) =>
+        ChangePasswordCubit(repository: context.read<AuthRepository>(), analytics: context.read<AnalyticsService>()),
+    child: const _ChangePasswordView(),
+  );
 }
 
-class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
+class _ChangePasswordView extends StatefulWidget {
+  const _ChangePasswordView();
+
+  @override
+  State<_ChangePasswordView> createState() => _ChangePasswordViewState();
+}
+
+class _ChangePasswordViewState extends State<_ChangePasswordView> {
   final _formKey = GlobalKey<FormState>();
   final _current = TextEditingController();
   final _new = TextEditingController();
   final _repeat = TextEditingController();
-  bool _loading = false;
-  String? _error;
 
   @override
   void initState() {
@@ -66,117 +76,108 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
     return v == _current.text ? 'Новий пароль має відрізнятися від поточного' : null;
   }
 
-  Future<void> _save() async {
+  void _save() {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-    final repo = context.read<AuthRepository>();
-    try {
-      await repo.changePassword(currentPassword: _current.text, newPassword: _new.text);
-      if (!mounted) return;
-      context.read<AnalyticsService>().event('password_changed');
-      await _alert('Пароль змінено', 'Використовуйте новий пароль під час наступного входу.');
-      if (mounted) Navigator.of(context).pop();
-    } on AuthFailure catch (e) {
-      if (!mounted) return;
-      if (e.needsRelogin) {
-        // сеанс застарів: виходимо і просимо увійти знову
-        await _alert('Потрібно увійти знову', e.message);
-        await repo.signOut();
-        return;
-      }
-      final wrongCurrent = e.code == 'invalid-credential' || e.code == 'wrong-password';
-      setState(() => _error = wrongCurrent ? 'Поточний пароль неправильний.' : e.message);
-    } finally {
-      if (mounted) setState(() => _loading = false);
+    context.read<ChangePasswordCubit>().submit(current: _current.text, next: _new.text);
+  }
+
+  Future<void> _onResult(BuildContext context, ChangePasswordState state) async {
+    final cubit = context.read<ChangePasswordCubit>();
+    if (state.status == ChangePasswordStatus.success) {
+      await showInfo(context, 'Пароль змінено', 'Використовуйте новий пароль під час наступного входу.');
+      if (context.mounted) Navigator.of(context).pop();
+    } else if (state.status == ChangePasswordStatus.needsRelogin) {
+      // сеанс застарів: виходимо і просимо увійти знову
+      await showInfo(context, 'Потрібно увійти знову', state.error);
+      await cubit.signOut();
     }
   }
 
-  Future<void> _alert(String title, String text) => showCupertinoDialog<void>(
-    context: context,
-    builder: (ctx) => CupertinoAlertDialog(
-      title: Text(title),
-      content: Text(text),
-      actions: [
-        CupertinoDialogAction(isDefaultAction: true, onPressed: () => Navigator.pop(ctx), child: const Text('Добре')),
-      ],
-    ),
-  );
-
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      body: SafeArea(
-        child: Column(
-          children: [
-            const CompactHeader(),
-            Expanded(
-              child: Form(
-                key: _formKey,
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(AppSpacing.l, AppSpacing.l, AppSpacing.l, AppSpacing.xl),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text('Зміна пароля', style: AppTextStyles.display),
-                      const SizedBox(height: 10),
-                      const Text('Для безпеки спершу введіть поточний пароль.', style: AppTextStyles.secondary),
-                      const SizedBox(height: 24),
-                      AppTextField(
-                        label: 'Поточний пароль',
-                        icon: 'lock',
-                        controller: _current,
-                        isPassword: true,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.password],
-                        validator: Validators.loginPassword,
-                      ),
-                      const SizedBox(height: 14),
-                      AppTextField(
-                        label: 'Новий пароль',
-                        icon: 'key-round',
-                        controller: _new,
-                        isPassword: true,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.newPassword],
-                        validator: _validateNew,
-                      ),
-                      const SizedBox(height: 10),
-                      PasswordStrength(password: _new.text),
-                      const SizedBox(height: 14),
-                      AppTextField(
-                        label: 'Повторіть пароль',
-                        icon: 'key-round',
-                        controller: _repeat,
-                        isPassword: true,
-                        textInputAction: TextInputAction.done,
-                        validator: Validators.repeat(() => _new.text),
-                      ),
-                      const SizedBox(height: 18),
-                      _Requirements(rules: _rules),
-                      if (_error != null) ...[const SizedBox(height: 18), FormMessage(_error!)],
-                      const SizedBox(height: 24),
-                      AppButton(label: 'Зберегти пароль', loading: _loading, onPressed: _save),
-                      const SizedBox(height: 8),
-                      Center(
-                        child: TextButton(
-                          onPressed: () => Navigator.of(context).pushNamed(
-                            AppRoutes.forgotPassword,
-                            arguments: context.read<AuthRepository>().currentUser?.email,
-                          ),
-                          style: TextButton.styleFrom(foregroundColor: AppColors.ink2),
-                          child: const Text('Забули поточний пароль?', style: TextStyle(fontWeight: FontWeight.w600)),
+    return BlocConsumer<ChangePasswordCubit, ChangePasswordState>(
+      listenWhen: (prev, next) =>
+          prev.status != next.status &&
+          (next.status == ChangePasswordStatus.success || next.status == ChangePasswordStatus.needsRelogin),
+      listener: _onResult,
+      builder: (context, state) => Scaffold(
+        body: SafeArea(
+          child: Column(
+            children: [
+              const CompactHeader(),
+              Expanded(
+                child: Form(
+                  key: _formKey,
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(AppSpacing.l, AppSpacing.l, AppSpacing.l, AppSpacing.xl),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        const Text('Зміна пароля', style: AppTextStyles.display),
+                        const SizedBox(height: 10),
+                        const Text('Для безпеки спершу введіть поточний пароль.', style: AppTextStyles.secondary),
+                        const SizedBox(height: 24),
+                        AppTextField(
+                          label: 'Поточний пароль',
+                          icon: 'lock',
+                          controller: _current,
+                          isPassword: true,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: const [AutofillHints.password],
+                          validator: Validators.loginPassword,
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 14),
+                        AppTextField(
+                          label: 'Новий пароль',
+                          icon: 'key-round',
+                          controller: _new,
+                          isPassword: true,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: const [AutofillHints.newPassword],
+                          validator: _validateNew,
+                        ),
+                        const SizedBox(height: 10),
+                        PasswordStrength(password: _new.text),
+                        const SizedBox(height: 14),
+                        AppTextField(
+                          label: 'Повторіть пароль',
+                          icon: 'key-round',
+                          controller: _repeat,
+                          isPassword: true,
+                          textInputAction: TextInputAction.done,
+                          validator: Validators.repeat(() => _new.text),
+                        ),
+                        const SizedBox(height: 18),
+                        _Requirements(rules: _rules),
+                        if (state.status == ChangePasswordStatus.failure && state.error != null) ...[
+                          const SizedBox(height: 18),
+                          FormMessage(state.error!),
+                        ],
+                        const SizedBox(height: 24),
+                        AppButton(
+                          label: 'Зберегти пароль',
+                          loading: state.status == ChangePasswordStatus.loading,
+                          onPressed: _save,
+                        ),
+                        const SizedBox(height: 8),
+                        Center(
+                          child: TextButton(
+                            onPressed: () => Navigator.of(context).pushNamed(
+                              AppRoutes.forgotPassword,
+                              arguments: context.read<AuthRepository>().currentUser?.email,
+                            ),
+                            style: TextButton.styleFrom(foregroundColor: AppColors.ink2),
+                            child: const Text('Забули поточний пароль?', style: TextStyle(fontWeight: FontWeight.w600)),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

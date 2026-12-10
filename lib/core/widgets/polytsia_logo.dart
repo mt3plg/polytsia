@@ -38,14 +38,17 @@ class PolytsiaLogo extends StatelessWidget {
       children: [
         mark,
         SizedBox(width: 12 * k),
-        Text('Полиця', style: TextStyle(fontSize: 24 * k, fontWeight: FontWeight.w800, letterSpacing: -0.6)),
+        Text(
+          'Полиця',
+          style: TextStyle(fontSize: 24 * k, fontWeight: FontWeight.w800, letterSpacing: -0.6),
+        ),
       ],
     );
   }
 
   Widget _bar(double w, double h) => Container(
-        width: w,
-        height: h,
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(2)),
-      );
+    width: w,
+    height: h,
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(2)),
+  );
 }

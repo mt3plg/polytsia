@@ -54,9 +54,17 @@ class AppButton extends StatelessWidget {
               ],
               if (!expand) const SizedBox(width: 24),
               if (icon != null && !loading) ...[AppIcon(icon!, size: 20, color: fg), const SizedBox(width: 8)],
-              Text(
-                label,
-                style: TextStyle(color: fg, fontSize: 17, fontWeight: FontWeight.w700),
+              // довгий підпис (дата й час у кнопці бронювання) обрізається, а не ламає рядок
+              Flexible(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: expand ? 16 : 0),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: fg, fontSize: 17, fontWeight: FontWeight.w700),
+                  ),
+                ),
               ),
               if (!expand) const SizedBox(width: 24),
             ],

@@ -1,20 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:polytsia/app/app.dart';
-import 'package:polytsia/core/data/models.dart';
 import 'package:polytsia/core/forms/validators.dart';
 import 'package:polytsia/features/auth/password_rules.dart';
 
-import 'fake_auth_repository.dart';
+import 'helpers.dart';
 
-// високий екран, щоб форма входу влізла без прокрутки
-Future<void> _pumpApp(WidgetTester tester) async {
-  tester.view.physicalSize = const Size(1200, 2600);
-  tester.view.devicePixelRatio = 2;
-  addTearDown(tester.view.reset);
-  await tester.pumpWidget(PolytsiaApp(authRepository: FakeAuthRepository()));
-}
+Future<void> _pumpApp(WidgetTester tester) => pumpTestApp(tester);
 
 Future<void> _signIn(WidgetTester tester, {String password = 'Polytsia1'}) async {
   await tester.enterText(find.byType(EditableText).at(0), 'o.kovalenko@lpnu.ua');
@@ -58,6 +50,14 @@ void main() {
       expect(Validators.phone(''), isNull);
       expect(Validators.phone('+380 67 214 03 31'), isNull);
       expect(Validators.phone('12345'), isNotNull);
+    });
+
+    test('група необов’язкова, без дивних символів', () {
+      expect(Validators.group(''), isNull);
+      expect(Validators.group('ПЗ-33'), isNull);
+      expect(Validators.group('Кафедра ПЗ'), isNull);
+      expect(Validators.group('<script>'), isNotNull);
+      expect(Validators.group('А' * 25), isNotNull);
     });
 
     test('повтор пароля і посилання на фото', () {
@@ -135,20 +135,16 @@ void main() {
     expect(find.text('Спільне обладнання'), findsOneWidget);
   });
   testWidgets('збережена сесія відкриває головну без екрана входу під нею', (tester) async {
-    tester.view.physicalSize = const Size(1200, 2600);
-    tester.view.devicePixelRatio = 2;
-    addTearDown(tester.view.reset);
-    const user = AppUser(uid: 'uid-restored-test', email: 'o.kovalenko@lpnu.ua', displayName: 'Олександр Коваленко');
-    await tester.pumpWidget(PolytsiaApp(authRepository: FakeAuthRepository(signedIn: user)));
-    await tester.pumpAndSettle();
+    await pumpTestApp(tester, signedIn: testUser);
     expect(find.text('Привіт, Олександр'), findsOneWidget);
     expect(tester.state<NavigatorState>(find.byType(Navigator).first).canPop(), isFalse);
 
-    // кнопки-заглушки не мовчать
-    await tester.tap(find.byTooltip('Сповіщення'));
-    await tester.pump();
-    expect(find.text('Сповіщення — розділ у розробці'), findsOneWidget);
-    await tester.pumpAndSettle(const Duration(seconds: 3));
+    // дзвіночок відкриває сповіщення
+    await tester.tap(find.byTooltip(RegExp('^Сповіщення')));
+    await tester.pumpAndSettle();
+    expect(find.text('СЬОГОДНІ'), findsOneWidget);
+    tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+    await tester.pumpAndSettle();
 
     // пошук у каталозі
     await tester.tap(find.text('Каталог').last);

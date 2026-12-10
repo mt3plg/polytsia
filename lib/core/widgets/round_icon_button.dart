@@ -12,6 +12,7 @@ class RoundIconButton extends StatelessWidget {
     this.filled = false,
     this.showDot = false,
     this.tooltip,
+    this.iconColor,
   });
 
   final String icon;
@@ -21,6 +22,9 @@ class RoundIconButton extends StatelessWidget {
   // є щось непрочитане
   final bool showDot;
   final String? tooltip;
+
+  // якщо треба виділити стан, наприклад «в обраному»
+  final Color? iconColor;
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +36,7 @@ class RoundIconButton extends StatelessWidget {
         onTap: onPressed,
         child: SizedBox.square(
           dimension: 44,
-          child: Center(child: AppIcon(icon, size: 20, color: filled ? Colors.white : AppColors.ink)),
+          child: Center(child: AppIcon(icon, size: 20, color: iconColor ?? (filled ? Colors.white : AppColors.ink))),
         ),
       ),
     );

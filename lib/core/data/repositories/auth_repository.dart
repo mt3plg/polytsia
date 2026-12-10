@@ -1,4 +1,4 @@
-import '../data/models.dart';
+import '../models/models.dart';
 
 // помилка з текстом, який можна одразу показати людині
 class AuthFailure implements Exception {

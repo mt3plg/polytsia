@@ -1,27 +1,31 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../core/data/models.dart';
+import '../core/data/repositories/auth_repository.dart';
+import '../core/data/repositories/booking_repository.dart';
+import '../core/data/repositories/equipment_repository.dart';
+import '../core/data/repositories/notification_repository.dart';
+import '../core/data/repositories/profile_repository.dart';
+import '../core/data/storage/preferences_store.dart';
 import '../core/services/analytics_service.dart';
-import '../core/services/auth_repository.dart';
+import '../core/services/clock.dart';
 import '../core/services/crash_reporter.dart';
 import '../core/theme/app_theme.dart';
+import '../core/widgets/notice.dart';
+import '../features/auth/bloc/auth_bloc.dart';
+import '../features/bookings/bloc/bookings_bloc.dart';
+import '../features/catalog/bloc/catalog_bloc.dart';
+import '../features/catalog/bloc/favorites_cubit.dart';
+import '../features/notifications/bloc/notifications_bloc.dart';
+import '../features/profile/bloc/profile_bloc.dart';
+import 'dependencies.dart';
 import 'routes.dart';
 
-// корінь: роздає сервіси через provider і стежить за сеансом
+// корінь: репозиторії через RepositoryProvider, спільний стан — через BlocProvider
 class PolytsiaApp extends StatefulWidget {
-  const PolytsiaApp({
-    super.key,
-    required this.authRepository,
-    this.analytics = const AnalyticsService.disabled(),
-    this.crashReporter = const CrashReporter.disabled(),
-  });
+  const PolytsiaApp({super.key, required this.deps});
 
-  final AuthRepository authRepository;
-  final AnalyticsService analytics;
-  final CrashReporter crashReporter;
+  final AppDependencies deps;
 
   @override
   State<PolytsiaApp> createState() => _PolytsiaAppState();
@@ -29,75 +33,151 @@ class PolytsiaApp extends StatefulWidget {
 
 class _PolytsiaAppState extends State<PolytsiaApp> with WidgetsBindingObserver {
   final _navigatorKey = GlobalKey<NavigatorState>();
-  late final StreamSubscription<AppUser?> _session;
-  late String? _uid = widget.authRepository.currentUser?.uid;
+  final _blocsKey = GlobalKey();
+  final _messengerKey = GlobalKey<ScaffoldMessengerState>();
+
+  AppDependencies get deps => widget.deps;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _tag(_uid);
-    _session = widget.authRepository.userChanges().listen((user) {
-      final wasSignedIn = _uid != null;
-      _uid = user?.uid;
-      _tag(_uid);
-      // вийшли самі або firebase завершив сеанс — назад на вхід
-      if (wasSignedIn && user == null) {
-        _navigatorKey.currentState?.pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
-      }
-    });
+    _tag(deps.auth.currentUser?.uid);
   }
 
-  // щоб у консолі було видно, чиї це події і помилки
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  // щоб у консолі firebase було видно, чиї це події і помилки
   void _tag(String? uid) {
-    widget.analytics.setUser(uid);
-    widget.crashReporter.setUser(uid);
+    deps.analytics.setUser(uid);
+    deps.crashReporter.setUser(uid);
   }
 
-  // повернулись у застосунок (наприклад, з пошти після підтвердження) — оновлюємо дані акаунта
+  // повернулись у застосунок: свіжі дані акаунта (наприклад, підтверджена пошта) і перерахунок «зараз»
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _uid != null) widget.authRepository.refresh();
+    if (state != AppLifecycleState.resumed) return;
+    if (deps.auth.currentUser != null) deps.auth.refresh();
+    final ctx = _blocsKey.currentContext;
+    if (ctx == null) return;
+    ctx.read<CatalogBloc>().add(const CatalogClockTicked());
+    ctx.read<BookingsBloc>().add(const BookingsClockTicked());
+  }
+
+  // змінився акаунт: кожен блок з «моїми» даними перемикається на нового користувача або очищається
+  void _onSessionChanged(BuildContext context, AuthState state) {
+    final user = state.user;
+    _tag(user?.uid);
+    context.read<ProfileBloc>().add(ProfileUserChanged(user));
+    context.read<BookingsBloc>().add(BookingsUserChanged(user));
+    context.read<NotificationsBloc>().add(NotificationsUserChanged(user));
+    context.read<FavoritesCubit>().userChanged(user?.uid);
+    // вийшли самі або firebase завершив сеанс — назад на вхід
+    if (!state.isSignedIn) _navigatorKey.currentState?.pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
   }
 
   // стартовий стек: або вхід, або головна, без екрана входу під головною.
   // flutter run --route /profile/change-password теж працює
   List<Route<dynamic>> _initialRoutes(String requested) {
-    final names = _uid == null
+    final signedIn = deps.auth.currentUser != null;
+    final names = !signedIn
         ? [AppRoutes.login, if (requested == AppRoutes.register || requested == AppRoutes.forgotPassword) requested]
         : switch (requested) {
             AppRoutes.catalog || AppRoutes.bookings || AppRoutes.profile => [requested],
+            AppRoutes.notifications => [AppRoutes.home, requested],
             AppRoutes.editProfile => [AppRoutes.profile, AppRoutes.editProfile],
             AppRoutes.changePassword => [AppRoutes.profile, AppRoutes.editProfile, AppRoutes.changePassword],
+            AppRoutes.adminEquipment || AppRoutes.adminRequests => [AppRoutes.profile, requested],
             _ => [AppRoutes.home],
           };
     return [for (final name in names) AppRoutes.onGenerateRoute(RouteSettings(name: name))!];
   }
 
   @override
-  void dispose() {
-    WidgetsBinding.instance.removeObserver(this);
-    _session.cancel();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
-    return MultiProvider(
+    final user = deps.auth.currentUser;
+    return MultiRepositoryProvider(
       providers: [
-        Provider<AuthRepository>.value(value: widget.authRepository),
-        Provider<AnalyticsService>.value(value: widget.analytics),
-        Provider<CrashReporter>.value(value: widget.crashReporter),
+        RepositoryProvider<AuthRepository>.value(value: deps.auth),
+        RepositoryProvider<EquipmentRepository>.value(value: deps.equipment),
+        RepositoryProvider<BookingRepository>.value(value: deps.bookings),
+        RepositoryProvider<NotificationRepository>.value(value: deps.notifications),
+        RepositoryProvider<ProfileRepository>.value(value: deps.profiles),
+        RepositoryProvider<PreferencesStore>.value(value: deps.preferences),
+        RepositoryProvider<AnalyticsService>.value(value: deps.analytics),
+        RepositoryProvider<CrashReporter>.value(value: deps.crashReporter),
+        RepositoryProvider<Clock>.value(value: deps.clock),
       ],
-      child: MaterialApp(
-        title: 'Полиця',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light(),
-        navigatorKey: _navigatorKey,
-        navigatorObservers: widget.analytics.observers,
-        // відновлення сеансу: firebase пам’ятає користувача між запусками
-        onGenerateInitialRoutes: _initialRoutes,
-        onGenerateRoute: AppRoutes.onGenerateRoute,
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider(create: (_) => AuthBloc(deps.auth)..add(const AuthSubscriptionRequested())),
+          BlocProvider(
+            create: (_) =>
+                ProfileBloc(authRepository: deps.auth, profileRepository: deps.profiles, analytics: deps.analytics)
+                  ..add(ProfileUserChanged(user)),
+          ),
+          BlocProvider(
+            create: (_) => CatalogBloc(
+              equipmentRepository: deps.equipment,
+              bookingRepository: deps.bookings,
+              preferences: deps.preferences,
+              clock: deps.clock,
+            )..add(const CatalogSubscriptionRequested()),
+          ),
+          BlocProvider(
+            create: (_) => BookingsBloc(
+              bookingRepository: deps.bookings,
+              equipmentRepository: deps.equipment,
+              clock: deps.clock,
+              analytics: deps.analytics,
+            )..add(BookingsUserChanged(user)),
+          ),
+          BlocProvider(
+            create: (_) =>
+                NotificationsBloc(repository: deps.notifications, preferences: deps.preferences, clock: deps.clock)
+                  ..add(NotificationsUserChanged(user)),
+          ),
+          BlocProvider(create: (_) => FavoritesCubit(deps.preferences)..userChanged(user?.uid)),
+        ],
+        child: MultiBlocListener(
+          key: _blocsKey,
+          listeners: [
+            BlocListener<AuthBloc, AuthState>(
+              // лише вхід, вихід чи інший акаунт; нове ім’я того самого користувача сюди не потрапляє
+              listenWhen: (prev, next) => prev.user?.uid != next.user?.uid,
+              listener: _onSessionChanged,
+            ),
+            // той самий акаунт отримав ім’я (реєстрація) — BookingsBloc перепідписується з ним
+            BlocListener<AuthBloc, AuthState>(
+              listenWhen: (prev, next) =>
+                  next.user != null &&
+                  prev.user?.uid == next.user?.uid &&
+                  prev.user?.displayName != next.user?.displayName,
+              listener: (context, state) => context.read<BookingsBloc>().add(BookingsUserChanged(state.user)),
+            ),
+            // результат скасування чи продовження показуємо, хоч з якого екрана його запустили
+            BlocListener<BookingsBloc, BookingsState>(
+              listenWhen: (prev, next) => next.notice != null && prev.notice != next.notice,
+              listener: (_, state) =>
+                  showNoticeOn(_messengerKey.currentState, state.notice!.text, error: state.notice!.error),
+            ),
+          ],
+          child: MaterialApp(
+            title: 'Полиця',
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light(),
+            navigatorKey: _navigatorKey,
+            scaffoldMessengerKey: _messengerKey,
+            navigatorObservers: deps.analytics.observers,
+            // відновлення сеансу: firebase пам’ятає користувача між запусками
+            onGenerateInitialRoutes: _initialRoutes,
+            onGenerateRoute: AppRoutes.onGenerateRoute,
+          ),
+        ),
       ),
     );
   }

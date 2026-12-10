@@ -31,6 +31,15 @@ abstract final class Validators {
     return null;
   }
 
+  // група або підрозділ: не обов’язково, але без дивних символів — ПЗ-33, кафедра ПЗ
+  static String? group(String? v) {
+    final value = v?.trim() ?? '';
+    if (value.isEmpty) return null;
+    if (value.length > 24) return 'Не більше 24 символів';
+    if (!RegExp(r"^[A-Za-zА-Яа-яІіЇїЄєҐґ0-9'’\- ]+$").hasMatch(value)) return 'Лише літери, цифри, пробіл і дефіс';
+    return null;
+  }
+
   // на вході лише перевірка що щось введено, решту скаже firebase
   static String? loginPassword(String? v) => (v == null || v.isEmpty) ? 'Введіть пароль' : null;
 

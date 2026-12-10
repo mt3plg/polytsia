@@ -1,26 +1,29 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../app/routes.dart';
-import '../../core/data/mock_data.dart';
-import '../../core/data/models.dart';
-import '../../core/services/auth_repository.dart';
+import '../../core/data/models/models.dart';
+import '../../core/data/repositories/auth_repository.dart';
 import '../../core/services/crash_reporter.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/widgets/app_icon.dart';
 import '../../core/widgets/codes.dart';
-import '../../core/widgets/coming_soon.dart';
 import '../../core/widgets/labels.dart';
 import '../../core/widgets/menu_group.dart';
 import '../../core/widgets/pass_card.dart';
 import '../../core/widgets/screen_header.dart';
 import '../../core/widgets/user_avatar.dart';
+import '../auth/bloc/auth_bloc.dart';
+import '../bookings/bloc/bookings_bloc.dart';
+import '../catalog/bloc/catalog_bloc.dart';
+import '../notifications/bloc/notifications_bloc.dart';
+import 'bloc/profile_bloc.dart';
 
-// профіль: пропуск, статистика, меню. ім’я і фото — з firebase auth
+// профіль: пропуск, статистика, меню. дані — з ProfileBloc (auth + локальний профіль) і BookingsBloc
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -90,101 +93,118 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final repo = context.read<AuthRepository>();
-    // перебудовується, коли змінили ім’я чи фото
-    return StreamBuilder<AppUser?>(
-      stream: repo.userChanges(),
-      initialData: repo.currentUser,
-      builder: (context, snapshot) {
-        final user = snapshot.data;
-        if (user == null) return const SizedBox.shrink();
-        return SafeArea(
-          bottom: false,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(AppSpacing.l, AppSpacing.s, AppSpacing.l, AppSpacing.tabBarInset),
+    // перебудовується, коли змінили ім’я, фото, телефон чи групу
+    final profile = context.watch<ProfileBloc>().state;
+    final user = profile.user;
+    if (user == null) return const SizedBox.shrink();
+    final unread = context.select((NotificationsBloc b) => b.state.unread);
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(AppSpacing.l, AppSpacing.s, AppSpacing.l, AppSpacing.tabBarInset),
+        children: [
+          const LargeHeader(title: 'Профіль', overline: 'Обліковий запис'),
+          const SizedBox(height: 16),
+          // тап по пропуску = редагування, окремі кнопки не потрібні
+          Semantics(
+            button: true,
+            label: 'Редагувати профіль',
+            child: GestureDetector(
+              onTap: () => Navigator.of(context).pushNamed(AppRoutes.editProfile),
+              child: _MemberPass(user: user, details: profile.details),
+            ),
+          ),
+          const SizedBox(height: 16),
+          const _Stats(),
+          const SizedBox(height: 16),
+          MenuGroup(
             children: [
-              const LargeHeader(title: 'Профіль', overline: 'Обліковий запис'),
-              const SizedBox(height: 16),
-              // тап по пропуску = редагування, окремі кнопки не потрібні
-              Semantics(
-                button: true,
-                label: 'Редагувати профіль',
-                child: GestureDetector(
-                  onTap: () => Navigator.of(context).pushNamed(AppRoutes.editProfile),
-                  child: _MemberPass(user: user),
+              MenuRow(
+                icon: 'bell',
+                label: 'Сповіщення',
+                badge: unread > 0 ? unread : null,
+                onTap: () => Navigator.of(context).pushNamed(AppRoutes.notifications),
+              ),
+              if (!user.emailVerified)
+                MenuRow(
+                  icon: 'mail-check',
+                  label: 'Підтвердити пошту',
+                  badge: 1,
+                  loading: _verifying,
+                  onTap: () => _verifyEmail(context, user),
                 ),
+              MenuRow(
+                icon: 'log-out',
+                label: 'Вийти',
+                destructive: true,
+                showChevron: false,
+                // на екран входу перекине слухач у PolytsiaApp
+                onTap: () => context.read<AuthBloc>().add(const AuthSignOutRequested()),
               ),
-              const SizedBox(height: 16),
-              const _Stats(),
-              const SizedBox(height: 16),
-              MenuGroup(
-                children: [
-                  if (!user.emailVerified)
-                    MenuRow(
-                      icon: 'mail-check',
-                      label: 'Підтвердити пошту',
-                      badge: 1,
-                      loading: _verifying,
-                      onTap: () => _verifyEmail(context, user),
-                    ),
-                  MenuRow(
-                    icon: 'log-out',
-                    label: 'Вийти',
-                    destructive: true,
-                    showChevron: false,
-                    // на екран входу перекине слухач у PolytsiaApp
-                    onTap: repo.signOut,
-                  ),
-                ],
-              ),
-              if (MockData.user.isAdmin) ...[
-                const SizedBox(height: 24),
-                const Padding(padding: EdgeInsets.only(left: 2, bottom: 8), child: MonoLabel('Адміністрування')),
-                MenuGroup(
+            ],
+          ),
+          // адміністрування бачить лише лаборант
+          if (profile.isAdmin) ...[
+            const SizedBox(height: 24),
+            const Padding(padding: EdgeInsets.only(left: 2, bottom: 8), child: MonoLabel('Адміністрування')),
+            Builder(
+              builder: (context) {
+                final total = context.select((CatalogBloc b) => b.state.equipment.length);
+                final pending = context.select(
+                  (BookingsBloc b) =>
+                      b.state.all.where((x) => x.status == BookingStatus.pending && x.end.isAfter(b.state.now)).length,
+                );
+                return MenuGroup(
                   children: [
                     MenuRow(
                       icon: 'wrench',
                       label: 'Обладнання',
-                      value: '128',
-                      onTap: () => showComingSoon(context, 'Керування обладнанням'),
+                      value: '$total',
+                      onTap: () => Navigator.of(context).pushNamed(AppRoutes.adminEquipment),
                     ),
-                    MenuRow(icon: 'inbox', label: 'Заявки', badge: 5, onTap: () => showComingSoon(context, 'Заявки')),
-                  ],
-                ),
-              ],
-              // лише в debug-збірці, для перевірки crashlytics
-              if (kDebugMode) ...[
-                const SizedBox(height: 24),
-                const Padding(padding: EdgeInsets.only(left: 2, bottom: 8), child: MonoLabel('Для розробника')),
-                MenuGroup(
-                  children: [
-                    MenuRow(icon: 'bug', label: 'Надіслати тестову помилку', onTap: () => _testError(context)),
                     MenuRow(
-                      icon: 'triangle-alert',
-                      label: 'Аварійне завершення',
-                      destructive: true,
-                      showChevron: false,
-                      onTap: () => _confirmCrash(context),
+                      icon: 'inbox',
+                      label: 'Заявки',
+                      badge: pending > 0 ? pending : null,
+                      onTap: () => Navigator.of(context).pushNamed(AppRoutes.adminRequests),
                     ),
                   ],
+                );
+              },
+            ),
+          ],
+          // лише в debug-збірці, для перевірки crashlytics
+          if (kDebugMode) ...[
+            const SizedBox(height: 24),
+            const Padding(padding: EdgeInsets.only(left: 2, bottom: 8), child: MonoLabel('Для розробника')),
+            MenuGroup(
+              children: [
+                MenuRow(icon: 'bug', label: 'Надіслати тестову помилку', onTap: () => _testError(context)),
+                MenuRow(
+                  icon: 'triangle-alert',
+                  label: 'Аварійне завершення',
+                  destructive: true,
+                  showChevron: false,
+                  onTap: () => _confirmCrash(context),
                 ),
               ],
-            ],
-          ),
-        );
-      },
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
 
 class _MemberPass extends StatelessWidget {
-  const _MemberPass({required this.user});
+  const _MemberPass({required this.user, required this.details});
 
   final AppUser user;
+  final UserProfile details;
 
   @override
   Widget build(BuildContext context) {
-    const stub = MockData.user;
+    final caption = [if (details.group.isNotEmpty) details.group, details.role.label.toLowerCase()].join(' · ');
     return PassCard(
       top: Row(
         children: [
@@ -227,7 +247,7 @@ class _MemberPass extends StatelessWidget {
                     weight: FontWeight.w600,
                   ).copyWith(letterSpacing: 0),
                 ),
-                Text('${stub.group} · ${stub.role}', style: AppTextStyles.mono(size: 11, color: AppColors.onInkMuted)),
+                Text(caption, style: AppTextStyles.mono(size: 11, color: AppColors.onInkMuted)),
               ],
             ),
           ),
@@ -243,11 +263,12 @@ class _Stats extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const user = MockData.user;
+    // лічильники рахуються з моїх бронювань
+    final s = context.watch<BookingsBloc>().state;
     final items = [
-      (user.activeCount, 'Активне', AppColors.accent),
-      (user.completedCount, 'Завершено', AppColors.ink),
-      (user.overdueCount, 'Прострочено', AppColors.ink),
+      (s.activeCount, 'Активне', AppColors.accent),
+      (s.completedCount, 'Завершено', AppColors.ink),
+      (s.overdueCount, 'Прострочено', s.overdueCount > 0 ? AppColors.bad : AppColors.ink),
     ];
     return Container(
       height: 80,

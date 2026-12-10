@@ -49,14 +49,14 @@ class _Perforation extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Widget notch() => Container(
-          width: 20,
-          height: 20,
-          decoration: BoxDecoration(
-            color: cutoutColor,
-            shape: BoxShape.circle,
-            border: dark ? null : Border.all(color: AppColors.line),
-          ),
-        );
+      width: 20,
+      height: 20,
+      decoration: BoxDecoration(
+        color: cutoutColor,
+        shape: BoxShape.circle,
+        border: dark ? null : Border.all(color: AppColors.line),
+      ),
+    );
     return SizedBox(
       height: 20,
       child: Stack(

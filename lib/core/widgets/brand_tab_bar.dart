@@ -35,7 +35,9 @@ class BrandTabBar extends StatelessWidget {
         child: Row(
           children: [
             for (var i = 0; i < tabs.length; i++)
-              Expanded(child: _TabItem(tab: tabs[i], selected: i == currentIndex, onTap: () => onTap(i))),
+              Expanded(
+                child: _TabItem(tab: tabs[i], selected: i == currentIndex, onTap: () => onTap(i)),
+              ),
           ],
         ),
       ),
@@ -72,7 +74,10 @@ class _TabItem extends StatelessWidget {
             children: [
               AppIcon(tab.icon, size: 22, color: color),
               const SizedBox(height: 3),
-              Text(tab.label, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: color)),
+              Text(
+                tab.label,
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: color),
+              ),
             ],
           ),
         ),

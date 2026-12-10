@@ -14,21 +14,21 @@ class MenuGroup extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(AppRadius.card),
-          border: Border.all(color: AppColors.line),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Column(
-          children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) const Divider(height: 1, thickness: 1, indent: 52, color: AppColors.line),
-              children[i],
-            ],
-          ],
-        ),
-      );
+    decoration: BoxDecoration(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(AppRadius.card),
+      border: Border.all(color: AppColors.line),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) const Divider(height: 1, thickness: 1, indent: 52, color: AppColors.line),
+          children[i],
+        ],
+      ],
+    ),
+  );
 }
 
 // пункт меню: іконка, текст, значення/бейдж, стрілка
@@ -68,7 +68,9 @@ class MenuRow extends StatelessWidget {
             const SizedBox(width: 16),
             AppIcon(icon, size: 22, color: color),
             const SizedBox(width: 14),
-            Expanded(child: Text(label, style: AppTextStyles.body.copyWith(color: color))),
+            Expanded(
+              child: Text(label, style: AppTextStyles.body.copyWith(color: color)),
+            ),
             if (value != null)
               Text(value!, style: AppTextStyles.mono(size: 15, color: AppColors.ink2).copyWith(letterSpacing: 0)),
             if (loading)
@@ -80,7 +82,10 @@ class MenuRow extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 7),
                 alignment: Alignment.center,
                 decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(11)),
-                child: Text('$badge', style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700)),
+                child: Text(
+                  '$badge',
+                  style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                ),
               ),
             if (showChevron) ...[
               const SizedBox(width: 8),

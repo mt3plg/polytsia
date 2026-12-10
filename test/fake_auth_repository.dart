@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:polytsia/core/data/models.dart';
-import 'package:polytsia/core/services/auth_repository.dart';
+import 'package:polytsia/core/data/models/models.dart';
+import 'package:polytsia/core/data/repositories/auth_repository.dart';
 
 // репозиторій у пам’яті для тестів, без мережі
 class FakeAuthRepository implements AuthRepository {

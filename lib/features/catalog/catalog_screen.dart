@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../core/data/mock_data.dart';
+import '../../app/routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/widgets/app_icon.dart';
@@ -9,29 +10,23 @@ import '../../core/widgets/equipment_card.dart';
 import '../../core/widgets/labels.dart';
 import '../../core/widgets/round_icon_button.dart';
 import '../../core/widgets/screen_header.dart';
+import 'bloc/catalog_bloc.dart';
+import 'bloc/favorites_cubit.dart';
+import 'catalog_filter_sheet.dart';
 
-// каталог: пошук за назвою чи інв. номером і фільтр по категорії
-class CatalogScreen extends StatefulWidget {
+// каталог: пошук, категорії, обране, фільтри й сортування — усе в CatalogBloc, екран лише показує
+class CatalogScreen extends StatelessWidget {
   const CatalogScreen({super.key});
 
   @override
-  State<CatalogScreen> createState() => _CatalogScreenState();
-}
-
-class _CatalogScreenState extends State<CatalogScreen> {
-  String? _category;
-  String _query = '';
-
-  @override
   Widget build(BuildContext context) {
-    final categories = {for (final e in MockData.catalog) e.category}.toList();
-    final q = _query.trim().toLowerCase();
-    final items = MockData.catalog
-        .where((e) => _category == null || e.category == _category)
-        .where((e) => q.isEmpty || e.name.toLowerCase().contains(q) || e.code.toLowerCase().contains(q))
-        .toList();
+    final state = context.watch<CatalogBloc>().state;
+    final favorites = context.watch<FavoritesCubit>().state;
+    final bloc = context.read<CatalogBloc>();
+    final items = state.visible(favorites.ids);
     return SafeArea(
       bottom: false,
+      // CustomScrollView: шапка, пошук, чипи і сітка прокручуються разом
       child: CustomScrollView(
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
         slivers: [
@@ -41,16 +36,19 @@ class _CatalogScreenState extends State<CatalogScreen> {
               children: [
                 LargeHeader(
                   title: 'Каталог',
-                  overline: 'Кафедра ПЗ · ${MockData.catalog.length} позицій',
+                  overline: 'Кафедра ПЗ · ${state.listed.length} позицій',
                   trailing: RoundIconButton(
                     icon: 'sliders-horizontal',
-                    tooltip: 'Фільтри',
-                    onPressed: () => showComingSoon(context, 'Фільтри'),
+                    tooltip: state.activeFilters > 0 ? 'Фільтри: ${state.activeFilters}' : 'Фільтри',
+                    showDot: state.activeFilters > 0,
+                    onPressed: () => showCatalogFilters(context),
                   ),
                 ),
                 const SizedBox(height: 16),
                 _SearchField(
-                  onChanged: (v) => setState(() => _query = v),
+                  initial: state.query,
+                  onChanged: (v) => bloc.add(CatalogQueryChanged(v)),
+                  // сканер потребує камери і сторонньої бібліотеки — на цьому етапі не обов’язковий
                   onScan: () => showComingSoon(context, 'Сканування QR'),
                 ),
                 const SizedBox(height: 14),
@@ -64,32 +62,71 @@ class _CatalogScreenState extends State<CatalogScreen> {
                 scrollDirection: Axis.horizontal,
                 padding: const EdgeInsets.symmetric(horizontal: AppSpacing.l),
                 children: [
-                  ChoicePill(label: 'Усі', selected: _category == null, onTap: () => setState(() => _category = null)),
-                  for (final c in categories) ...[
+                  ChoicePill(
+                    label: 'Усі',
+                    selected: state.category == null && !state.onlyFavorites,
+                    onTap: () => bloc
+                      ..add(const CatalogCategorySelected(null))
+                      ..add(const CatalogFavoritesOnlyChanged(false)),
+                  ),
+                  const SizedBox(width: 8),
+                  ChoicePill(
+                    label: '♥ Обране',
+                    selected: state.onlyFavorites,
+                    onTap: () => bloc.add(CatalogFavoritesOnlyChanged(!state.onlyFavorites)),
+                  ),
+                  for (final c in state.listedCategories) ...[
                     const SizedBox(width: 8),
-                    ChoicePill(label: c, selected: _category == c, onTap: () => setState(() => _category = c)),
+                    ChoicePill(
+                      label: c,
+                      selected: state.category == c,
+                      onTap: () => bloc.add(CatalogCategorySelected(state.category == c ? null : c)),
+                    ),
                   ],
                 ],
               ),
             ),
           ),
-          if (items.isEmpty)
-            const SliverPadding(
-              padding: EdgeInsets.fromLTRB(AppSpacing.l, 40, AppSpacing.l, AppSpacing.tabBarInset),
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(AppSpacing.l, 14, AppSpacing.l, 0),
+            sliver: SliverToBoxAdapter(
+              child: Row(
+                children: [MonoLabel('Знайдено: ${items.length}'), const Spacer(), MonoLabel(state.sort.label)],
+              ),
+            ),
+          ),
+          if (state.status == CatalogStatus.loading)
+            const SliverFillRemaining(
+              hasScrollBody: false,
+              child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+            )
+          else if (items.isEmpty)
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(AppSpacing.l, 40, AppSpacing.l, AppSpacing.tabBarInset),
               sliver: SliverToBoxAdapter(
-                child: Text(
-                  'Нічого не знайдено',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(color: AppColors.ink3, fontSize: 15),
+                child: Column(
+                  children: [
+                    Text(
+                      state.onlyFavorites && favorites.ids.isEmpty ? 'В обраному поки порожньо' : 'Нічого не знайдено',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(color: AppColors.ink3, fontSize: 15),
+                    ),
+                    const SizedBox(height: 8),
+                    TextButton(
+                      onPressed: () => bloc.add(const CatalogFiltersReset()),
+                      child: const Text('Скинути фільтри'),
+                    ),
+                  ],
                 ),
               ),
             )
           else
             SliverPadding(
-              padding: const EdgeInsets.fromLTRB(AppSpacing.l, 18, AppSpacing.l, AppSpacing.tabBarInset),
+              padding: const EdgeInsets.fromLTRB(AppSpacing.l, 12, AppSpacing.l, AppSpacing.tabBarInset),
               sliver: SliverLayoutBuilder(
                 builder: (context, constraints) {
                   final w = (constraints.crossAxisExtent - 12) / 2;
+                  // SliverGrid.builder створює лише видимі картки
                   return SliverGrid.builder(
                     gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 2,
@@ -98,7 +135,14 @@ class _CatalogScreenState extends State<CatalogScreen> {
                       mainAxisExtent: w + 102,
                     ),
                     itemCount: items.length,
-                    itemBuilder: (_, i) => EquipmentCard(equipment: items[i], width: w),
+                    itemBuilder: (context, i) => EquipmentCard(
+                      equipment: items[i],
+                      availability: state.availabilityOf(items[i]),
+                      now: state.now,
+                      width: w,
+                      favorite: favorites.contains(items[i].id),
+                      onTap: () => Navigator.of(context).pushNamed(AppRoutes.equipment, arguments: items[i].id),
+                    ),
                   );
                 },
               ),
@@ -109,11 +153,39 @@ class _CatalogScreenState extends State<CatalogScreen> {
   }
 }
 
-class _SearchField extends StatelessWidget {
-  const _SearchField({required this.onChanged, required this.onScan});
+class _SearchField extends StatefulWidget {
+  const _SearchField({required this.initial, required this.onChanged, required this.onScan});
 
+  final String initial;
   final ValueChanged<String> onChanged;
   final VoidCallback onScan;
+
+  @override
+  State<_SearchField> createState() => _SearchFieldState();
+}
+
+class _SearchFieldState extends State<_SearchField> {
+  late final _controller = TextEditingController(text: widget.initial);
+
+  @override
+  void initState() {
+    super.initState();
+    // кнопка очищення з’являється, щойно є текст
+    _controller.addListener(() => setState(() {}));
+  }
+
+  @override
+  void didUpdateWidget(_SearchField old) {
+    super.didUpdateWidget(old);
+    // «скинути фільтри» очищає і поле
+    if (widget.initial.isEmpty && _controller.text.isNotEmpty) _controller.clear();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Container(
@@ -130,7 +202,8 @@ class _SearchField extends StatelessWidget {
         const SizedBox(width: 10),
         Expanded(
           child: TextField(
-            onChanged: onChanged,
+            controller: _controller,
+            onChanged: widget.onChanged,
             textInputAction: TextInputAction.search,
             decoration: const InputDecoration(
               hintText: 'Назва або інв. номер',
@@ -140,11 +213,20 @@ class _SearchField extends StatelessWidget {
             ),
           ),
         ),
+        if (_controller.text.isNotEmpty)
+          IconButton(
+            tooltip: 'Очистити',
+            onPressed: () {
+              _controller.clear();
+              widget.onChanged('');
+            },
+            icon: const AppIcon('x', size: 18, color: AppColors.ink3),
+          ),
         Tooltip(
           message: 'Сканувати QR',
           triggerMode: TooltipTriggerMode.longPress,
           child: GestureDetector(
-            onTap: onScan,
+            onTap: widget.onScan,
             child: Container(
               width: 36,
               height: 36,

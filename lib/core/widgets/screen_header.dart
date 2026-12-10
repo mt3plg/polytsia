@@ -14,19 +14,19 @@ class CompactHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-        padding: const EdgeInsets.fromLTRB(AppSpacing.l, AppSpacing.s, AppSpacing.l, AppSpacing.s),
-        child: SizedBox(
-          height: 44,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              const Align(alignment: Alignment.centerLeft, child: BackRoundButton()),
-              Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
-              if (trailing != null) Align(alignment: Alignment.centerRight, child: trailing),
-            ],
-          ),
-        ),
-      );
+    padding: const EdgeInsets.fromLTRB(AppSpacing.l, AppSpacing.s, AppSpacing.l, AppSpacing.s),
+    child: SizedBox(
+      height: 44,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          const Align(alignment: Alignment.centerLeft, child: BackRoundButton()),
+          Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w700)),
+          if (trailing != null) Align(alignment: Alignment.centerRight, child: trailing),
+        ],
+      ),
+    ),
+  );
 }
 
 // велика шапка для вкладок
@@ -39,12 +39,12 @@ class LargeHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (trailing != null) Align(alignment: Alignment.centerRight, child: trailing) else const SizedBox(height: 44),
-          const SizedBox(height: 4),
-          if (overline != null) ...[MonoLabel(overline!), const SizedBox(height: 4)],
-          Text(title, style: AppTextStyles.display),
-        ],
-      );
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      if (trailing != null) Align(alignment: Alignment.centerRight, child: trailing) else const SizedBox(height: 44),
+      const SizedBox(height: 4),
+      if (overline != null) ...[MonoLabel(overline!), const SizedBox(height: 4)],
+      Text(title, style: AppTextStyles.display),
+    ],
+  );
 }

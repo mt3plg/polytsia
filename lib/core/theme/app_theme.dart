@@ -6,9 +6,20 @@ import 'app_colors.dart';
 const String kMonoFont = 'Menlo';
 
 abstract final class AppTextStyles {
-  static const display = TextStyle(fontSize: 34, fontWeight: FontWeight.w800, letterSpacing: -0.9, height: 1.1, color: AppColors.ink);
+  static const display = TextStyle(
+    fontSize: 34,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.9,
+    height: 1.1,
+    color: AppColors.ink,
+  );
   static const title = TextStyle(fontSize: 30, fontWeight: FontWeight.w800, letterSpacing: -0.8, color: AppColors.ink);
-  static const section = TextStyle(fontSize: 20, fontWeight: FontWeight.w800, letterSpacing: -0.4, color: AppColors.ink);
+  static const section = TextStyle(
+    fontSize: 20,
+    fontWeight: FontWeight.w800,
+    letterSpacing: -0.4,
+    color: AppColors.ink,
+  );
   static const cardTitle = TextStyle(fontSize: 17, fontWeight: FontWeight.w700, color: AppColors.ink);
   static const body = TextStyle(fontSize: 17, fontWeight: FontWeight.w500, color: AppColors.ink);
   static const secondary = TextStyle(fontSize: 15, height: 1.4, color: AppColors.ink2);

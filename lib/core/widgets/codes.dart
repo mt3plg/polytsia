@@ -10,8 +10,7 @@ class Barcode extends StatelessWidget {
   final int seed;
 
   @override
-  Widget build(BuildContext context) =>
-      CustomPaint(size: Size(width, height), painter: _BarcodePainter(color, seed));
+  Widget build(BuildContext context) => CustomPaint(size: Size(width, height), painter: _BarcodePainter(color, seed));
 }
 
 class _BarcodePainter extends CustomPainter {
@@ -46,12 +45,12 @@ class QrCodeMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Container(
-        width: size,
-        height: size,
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
-        child: const CustomPaint(painter: _QrPainter()),
-      );
+    width: size,
+    height: size,
+    padding: const EdgeInsets.all(4),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
+    child: const CustomPaint(painter: _QrPainter()),
+  );
 }
 
 class _QrPainter extends CustomPainter {

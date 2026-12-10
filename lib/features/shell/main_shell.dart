@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/services/analytics_service.dart';
 import '../../core/widgets/brand_tab_bar.dart';

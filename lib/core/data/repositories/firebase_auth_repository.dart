@@ -1,7 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 
-import '../data/models.dart';
+import '../models/models.dart';
 import 'auth_repository.dart';
 
 class FirebaseAuthRepository implements AuthRepository {
