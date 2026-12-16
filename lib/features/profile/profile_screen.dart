@@ -1,8 +1,8 @@
 import 'package:cupertino_ui/cupertino_ui.dart';
-import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../app/environment.dart';
 import '../../app/routes.dart';
 import '../../core/data/models/models.dart';
 import '../../core/data/repositories/auth_repository.dart';
@@ -173,8 +173,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
               },
             ),
           ],
-          // лише в debug-збірці, для перевірки crashlytics
-          if (kDebugMode) ...[
+          // лише в середовищі dev (flutter run --flavor dev), для перевірки crashlytics
+          if (context.read<AppEnvironment>().developerTools) ...[
             const SizedBox(height: 24),
             const Padding(padding: EdgeInsets.only(left: 2, bottom: 8), child: MonoLabel('Для розробника')),
             MenuGroup(

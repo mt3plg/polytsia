@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:polytsia/app/app.dart';
 import 'package:polytsia/app/dependencies.dart';
+import 'package:polytsia/app/environment.dart';
 import 'package:polytsia/core/data/models/models.dart';
 import 'package:polytsia/core/services/clock.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,7 +23,12 @@ class TestApp {
 }
 
 // застосунок з демо-даними, фейковим входом і фіксованим часом
-Future<TestApp> pumpTestApp(WidgetTester tester, {AppUser? signedIn, Map<String, Object> prefs = const {}}) async {
+Future<TestApp> pumpTestApp(
+  WidgetTester tester, {
+  AppUser? signedIn,
+  Map<String, Object> prefs = const {},
+  AppEnvironment environment = AppEnvironment.prod,
+}) async {
   // тестовий шрифт Ahem ширший за справжній, тому екран ширший за телефон
   tester.view.physicalSize = const Size(1200, 2600);
   tester.view.devicePixelRatio = 2;
@@ -32,7 +38,7 @@ Future<TestApp> pumpTestApp(WidgetTester tester, {AppUser? signedIn, Map<String,
   final auth = FakeAuthRepository(signedIn: signedIn);
   final clock = FixedClock(testNow);
   final deps = AppDependencies.demo(auth: auth, prefs: sp, clock: clock);
-  await tester.pumpWidget(PolytsiaApp(deps: deps));
+  await tester.pumpWidget(PolytsiaApp(deps: deps, environment: environment));
   await tester.pumpAndSettle();
   return TestApp(deps, auth, clock);
 }

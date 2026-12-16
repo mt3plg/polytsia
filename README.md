@@ -83,7 +83,29 @@ lib/
 
 ```bash
 flutter pub get
-flutter run -d "iPhone 17"
+flutter run --flavor dev -d "iPhone 17"
+flutter run --flavor prod -d "iPhone 17"
+```
+
+### Середовища dev і prod
+
+| | dev | prod |
+|---|---|---|
+| Схема Xcode / конфігурації | `dev` / `Debug-dev`, `Release-dev`, `Profile-dev` | `prod` / `*-prod` |
+| Bundle ID | `ua.lpnu.polytsia.polytsia.dev` | `ua.lpnu.polytsia.polytsia` |
+| Назва та іконка | «Полиця Dev», іконка зі смугою DEV | «Полиця» |
+| Firebase | застосунок «polytsia dev (ios)», `ios/config/dev` | «polytsia (ios)», `ios/config/prod` |
+| Розділ «Для розробника» | є | немає |
+
+Нативні параметри задають build settings `APP_FLAVOR`, `APP_DISPLAY_NAME`, `PRODUCT_BUNDLE_IDENTIFIER`
+і `ASSETCATALOG_COMPILER_APPICON_NAME` у конфігураціях Xcode; фаза «Copy GoogleService-Info.plist»
+копіює плист потрібного середовища. Dart-код читає flavor через `appFlavor` (`lib/app/environment.dart`).
+Обидва застосунки працюють зі спільним проєктом Firebase і можуть стояти на пристрої одночасно.
+Без `--flavor` (тести, IDE) застосунок збирається як prod.
+
+```bash
+flutter build ipa --flavor prod
+flutter test integration_test/flavor_test.dart --flavor dev -d "iPhone 17"
 ```
 
 Окремий екран можна відкрити одразу за маршрутом, наприклад:
@@ -109,6 +131,20 @@ flutter test integration_test/auth_flow_test.dart -d "iPhone 17"
 flutter test integration_test/lab5_flow_test.dart -d "iPhone 17"
 ```
 
+## CI/CD
+
+`.github/workflows/ios.yml` (GitHub Actions) запускається на push і pull request у `main`:
+
+1. **Аналіз і тести** (Ubuntu): `flutter pub get`, `flutter analyze`, `flutter test`.
+2. **Збирання iOS** (macOS) у середовищі `dev`: архів Xcode зі схемою `dev`, ad hoc `.ipa` з
+   автоматичним підписом через ключ App Store Connect API, артефакт збірки на 14 днів і доставка
+   групі `testers` через Firebase App Distribution. Для pull request і без секретів збирається
+   непідписаний `Runner.app`, який теж зберігається як артефакт.
+
+Секрети репозиторію: `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (ключ App Store Connect API
+з роллю Admin), `FIREBASE_SERVICE_ACCOUNT` (JSON сервісного акаунта з роллю
+Firebase App Distribution Admin).
+
 ## Firebase
 
 Проєкт `polytsia-lpnu`, налаштовано командою `flutterfire configure --platforms=ios`.
@@ -116,7 +152,7 @@ flutter test integration_test/lab5_flow_test.dart -d "iPhone 17"
 `firebase deploy --only auth,firestore,storage`.
 Firebase Storage працює на плані Blaze. Правила Storage читають роль з Firestore, тому сервісу Storage
 один раз видається доступ до Firestore (вікно «Grant access» під час публікації правил у консолі).
-`lib/firebase_options.dart` і `ios/Runner/GoogleService-Info.plist` містять лише публічні
+`lib/firebase_options*.dart` і `ios/config/*/GoogleService-Info.plist` містять лише публічні
 ідентифікатори клієнта.
 
 ## Ресурси

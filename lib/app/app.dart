@@ -23,13 +23,17 @@ import '../features/catalog/bloc/favorites_cubit.dart';
 import '../features/notifications/bloc/notifications_bloc.dart';
 import '../features/profile/bloc/profile_bloc.dart';
 import 'dependencies.dart';
+import 'environment.dart';
 import 'routes.dart';
 
 // корінь: репозиторії через RepositoryProvider, спільний стан — через BlocProvider
 class PolytsiaApp extends StatefulWidget {
-  const PolytsiaApp({super.key, required this.deps});
+  const PolytsiaApp({super.key, required this.deps, this.environment = AppEnvironment.prod});
 
   final AppDependencies deps;
+
+  // dev або prod (flutter run --flavor ...)
+  final AppEnvironment environment;
 
   @override
   State<PolytsiaApp> createState() => _PolytsiaAppState();
@@ -109,6 +113,7 @@ class _PolytsiaAppState extends State<PolytsiaApp> with WidgetsBindingObserver {
     final user = deps.auth.currentUser;
     return MultiRepositoryProvider(
       providers: [
+        RepositoryProvider<AppEnvironment>.value(value: widget.environment),
         RepositoryProvider<AuthRepository>.value(value: deps.auth),
         RepositoryProvider<EquipmentRepository>.value(value: deps.equipment),
         RepositoryProvider<CategoryRepository>.value(value: deps.categories),
@@ -182,7 +187,7 @@ class _PolytsiaAppState extends State<PolytsiaApp> with WidgetsBindingObserver {
             ),
           ],
           child: MaterialApp(
-            title: 'Полиця',
+            title: widget.environment.title,
             debugShowCheckedModeBanner: false,
             theme: AppTheme.light(),
             navigatorKey: _navigatorKey,

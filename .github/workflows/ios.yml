@@ -1,0 +1,124 @@
+# CI/CD «Полиці»: перевірки на кожен push і pull request,
+# збирання iOS у середовищі dev і доставка тестувальникам через Firebase App Distribution
+name: iOS CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: 3.50.3
+  FLAVOR: dev
+  # ios-застосунок «Полиця Dev» у Firebase (ua.lpnu.polytsia.polytsia.dev)
+  FIREBASE_APP_ID: 1:673459761761:ios:21c46a72ac77be6804b020
+
+jobs:
+  checks:
+    name: Аналіз і тести
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Залежності
+        run: flutter pub get
+      - name: flutter analyze
+        run: flutter analyze
+      - name: flutter test
+        run: flutter test --reporter expanded
+
+  build-ios:
+    name: Збирання iOS (${{ github.event_name == 'pull_request' && 'без підпису' || 'dev' }})
+    needs: checks
+    runs-on: macos-26
+    timeout-minutes: 60
+    env:
+      # підпис і доставка — лише якщо додано секрети репозиторію (див. README)
+      CAN_SIGN: ${{ secrets.ASC_KEY_ID != '' && github.event_name != 'pull_request' }}
+      CAN_DISTRIBUTE: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' && github.event_name != 'pull_request' }}
+      BUILD_NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+      - name: Залежності
+        run: |
+          flutter pub get
+          # збірка викликає flutterfire для вивантаження символів crashlytics
+          dart pub global activate flutterfire_cli
+          echo "$HOME/.pub-cache/bin" >> "$GITHUB_PATH"
+
+      - name: Збирання без підпису
+        if: env.CAN_SIGN != 'true'
+        run: |
+          flutter build ios --release --flavor "$FLAVOR" --no-codesign --build-number "$BUILD_NUMBER"
+          cd build/ios/iphoneos && zip -qry "$GITHUB_WORKSPACE/polytsia-$FLAVOR-unsigned.zip" Runner.app
+
+      - name: Ключ App Store Connect API
+        if: env.CAN_SIGN == 'true'
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/keys"
+          printf '%s' "$ASC_KEY_P8" > "$RUNNER_TEMP/keys/AuthKey.p8"
+
+      - name: Архів і ad hoc .ipa (автоматичний підпис)
+        if: env.CAN_SIGN == 'true'
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          flutter build ios --release --flavor "$FLAVOR" --config-only --build-number "$BUILD_NUMBER"
+          AUTH=(-allowProvisioningUpdates
+                -authenticationKeyPath "$RUNNER_TEMP/keys/AuthKey.p8"
+                -authenticationKeyID "$ASC_KEY_ID"
+                -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -workspace ios/Runner.xcworkspace -scheme "$FLAVOR" -configuration "Release-$FLAVOR" \
+            -destination generic/platform=iOS -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            "${AUTH[@]}" archive | tail -n 40
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/Runner.xcarchive" \
+            -exportOptionsPlist "ios/ExportOptions-$FLAVOR.plist" -exportPath build/ios/ipa \
+            "${AUTH[@]}" | tail -n 20
+          mv build/ios/ipa/*.ipa "polytsia-$FLAVOR-$BUILD_NUMBER.ipa"
+
+      - name: Артефакт збірки
+        uses: actions/upload-artifact@v4
+        with:
+          name: polytsia-${{ env.FLAVOR }}-${{ github.run_number }}
+          path: |
+            polytsia-*.ipa
+            polytsia-*-unsigned.zip
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Firebase App Distribution
+        if: env.CAN_SIGN == 'true' && env.CAN_DISTRIBUTE == 'true'
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: |
+          printf '%s' "$FIREBASE_SERVICE_ACCOUNT" > "$RUNNER_TEMP/keys/firebase.json"
+          export GOOGLE_APPLICATION_CREDENTIALS="$RUNNER_TEMP/keys/firebase.json"
+          npx --yes firebase-tools@latest appdistribution:distribute "polytsia-$FLAVOR-$BUILD_NUMBER.ipa" \
+            --app "$FIREBASE_APP_ID" --groups testers \
+            --release-notes "$FLAVOR · збірка $BUILD_NUMBER · ${GITHUB_SHA::7}: $(git log -1 --format=%s)"
+
+      - name: Прибрати ключі
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/keys"

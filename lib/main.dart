@@ -7,14 +7,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
 import 'app/dependencies.dart';
+import 'app/environment.dart';
 import 'core/data/repositories/firebase_auth_repository.dart';
 import 'core/services/analytics_service.dart';
 import 'core/services/crash_reporter.dart';
-import 'firebase_options.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  // dev чи prod — з команди запуску (--flavor), код не редагується
+  final environment = AppEnvironment.current;
+  await Firebase.initializeApp(options: environment.firebaseOptions);
 
   // помилки, які зловив сам flutter (build, layout, обробники натискань)
   FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
@@ -29,6 +31,7 @@ Future<void> main() async {
 
   runApp(
     PolytsiaApp(
+      environment: environment,
       // дані — у cloud firestore (офлайн-кеш увімкнений за замовчуванням), фото — у firebase storage
       deps: AppDependencies.firebase(
         auth: FirebaseAuthRepository(),
