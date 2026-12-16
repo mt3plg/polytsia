@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:polytsia/core/data/demo_data.dart';
 import 'package:polytsia/core/data/models/models.dart';
+import 'package:polytsia/core/utils/scan_codes.dart';
 import 'package:polytsia/core/utils/dates.dart';
 
 import '../helpers.dart';
@@ -119,10 +120,36 @@ void main() {
   });
 
   group('Equipment', () {
-    test('без фото галерея показує фон', () {
-      final e = camera.copyWith(photos: const []);
-      expect(e.gallery, [e.background]);
-      expect(camera.gallery.length, camera.photos.length);
+    test('обкладинка — перше фото, без фото — немає', () {
+      const a = MediaFile(path: 'equipment/x/1.jpg', url: 'u1', thumbPath: 't1', thumbUrl: 'tu1', size: 1);
+      const b = MediaFile(path: 'equipment/x/2.jpg', url: 'u2', thumbPath: 't2', thumbUrl: 'tu2', size: 1);
+      expect(camera.copyWith(photos: const []).cover, isNull);
+      expect(camera.copyWith(photos: const [a, b]).cover, a);
+    });
+
+    test('MediaFile: map туди й назад, зіпсований запис → null', () {
+      const f = MediaFile(
+        path: 'users/u/1.jpg',
+        url: 'https://x',
+        thumbPath: 'users/u/1_thumb.jpg',
+        thumbUrl: 'https://t',
+        size: 42,
+      );
+      expect(MediaFile.fromMap(f.toMap()), f);
+      expect(f.toMap()['contentType'], 'image/jpeg');
+      expect(MediaFile.fromMap(null), isNull);
+      expect(MediaFile.fromMap({'path': 1}), isNull);
+    });
+  });
+
+  group('ScanCodes', () {
+    test('qr бронювання, короткий код, інвентарний номер', () {
+      expect(ScanCodes.bookingId(ScanCodes.booking('abc')), 'abc');
+      expect(ScanCodes.bookingId('https://example.com'), isNull);
+      expect(ScanCodes.bookingId('polytsia:booking:'), isNull);
+      expect(ScanCodes.bookingShort('abc'), matches(RegExp(r'^BK-[0-9A-Z]{6}$')));
+      expect(ScanCodes.bookingShort('abc'), ScanCodes.bookingShort('abc'));
+      expect(ScanCodes.inventory(' фт-0142 '), 'ФТ-0142');
     });
   });
 

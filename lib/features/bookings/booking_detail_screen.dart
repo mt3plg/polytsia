@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../app/routes.dart';
@@ -6,6 +6,7 @@ import '../../core/data/models/models.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/scan_codes.dart';
 import '../../core/utils/dates.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_icon.dart';
@@ -77,7 +78,12 @@ class _Body extends StatelessWidget {
         PassCard(
           top: Row(
             children: [
-              EquipmentIllustration(kind: e.illustration, background: e.background, size: 56),
+              EquipmentIllustration(
+                kind: e.illustration,
+                background: e.background,
+                photoUrl: e.cover?.thumbUrl,
+                size: 56,
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
@@ -132,7 +138,7 @@ class _Body extends StatelessWidget {
                   label: 'Показати QR-код',
                   child: GestureDetector(
                     onTap: () => showBookingQr(context, b, e, now),
-                    child: const QrCodeMark(size: 84),
+                    child: QrCodeMark(size: 84, data: ScanCodes.booking(b.id)),
                   ),
                 ),
             ],

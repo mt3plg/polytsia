@@ -2,8 +2,23 @@ import '../theme/app_colors.dart';
 import '../utils/dates.dart';
 import 'models/models.dart';
 
-// захардкоджені дані, поки немає firestore. час рахуємо від «зараз», щоб демо завжди було живим
+// стартові дані каталогу. з них заповнюється firestore (integration_test/seed_firestore_test.dart),
+// а тести використовують їх напряму. час рахуємо від «зараз», щоб демо завжди було живим
 abstract final class DemoData {
+  // відповідальна особа за демо-каталог
+  static const labAssistant = 'Оксана Дмитрук';
+
+  // категорії у порядку відображення
+  static const categories = [
+    Category(id: 'photo', name: 'Фотокамера', icon: 'camera', order: 1),
+    Category(id: 'projector', name: 'Проєктор', icon: 'projector', order: 2),
+    Category(id: 'laptop', name: 'Ноутбук', icon: 'laptop', order: 3),
+    Category(id: 'audio', name: 'Навушники', icon: 'headphones', order: 4),
+    Category(id: 'mic', name: 'Мікрофон', icon: 'mic', order: 5),
+    Category(id: 'vr', name: 'VR-шолом', icon: 'vr', order: 6),
+    Category(id: 'printer', name: '3D-принтер', icon: 'printer', order: 7),
+  ];
+
   static List<Equipment> equipment(DateTime now) => [
     const Equipment(
       id: 'canon-r6',
@@ -12,10 +27,10 @@ abstract final class DemoData {
       code: 'ФТ-0142',
       illustration: 'camera',
       background: AppColors.sky,
+      responsible: labAssistant,
       room: 'ауд. 214',
       summary: 'Повнокадрова · 20 Мп · відео 4K',
       kit: ['2 акумулятори', 'SD 64 ГБ', 'Зарядка', 'Ремінь'],
-      photos: [AppColors.sky, AppColors.sand, AppColors.stone, AppColors.sage],
       maxDays: 3,
     ),
     const Equipment(
@@ -25,10 +40,10 @@ abstract final class DemoData {
       code: 'ПР-0031',
       illustration: 'projector',
       background: AppColors.sage,
+      responsible: labAssistant,
       room: 'ауд. 101',
       summary: '3600 лм · XGA · HDMI',
       kit: ['Пульт', 'Кабель HDMI', 'Сумка'],
-      photos: [AppColors.sage, AppColors.stone],
       maxDays: 1,
       requiresApproval: false,
       condition: 'Добрий',
@@ -40,10 +55,10 @@ abstract final class DemoData {
       code: 'ЛБ-0019',
       illustration: 'printer',
       background: AppColors.stone,
+      responsible: labAssistant,
       room: 'ауд. 410',
       summary: 'FDM · 25×21×22 см · PLA, PETG',
       kit: ['Котушка PLA', 'Шпатель'],
-      photos: const [AppColors.stone, AppColors.sand],
       maxDays: 2,
       condition: 'Потребує калібрування',
       state: EquipmentState.service,
@@ -56,10 +71,10 @@ abstract final class DemoData {
       code: 'VR-0004',
       illustration: 'vr',
       background: AppColors.lilac,
+      responsible: labAssistant,
       room: 'ауд. 220',
       summary: '128 ГБ · 2 контролери · змішана реальність',
       kit: ['Контролери', 'Зарядка', 'Чохол'],
-      photos: [AppColors.lilac, AppColors.sky, AppColors.blush],
       maxDays: 2,
     ),
     const Equipment(
@@ -69,10 +84,10 @@ abstract final class DemoData {
       code: 'АУ-0088',
       illustration: 'mic',
       background: AppColors.blush,
+      responsible: labAssistant,
       room: 'студія 12',
       summary: 'Конденсаторний · USB · кардіоїда',
       kit: ['Штатив', 'Поп-фільтр', 'Кабель USB'],
-      photos: [AppColors.blush, AppColors.sand],
       maxDays: 3,
       requiresApproval: false,
     ),
@@ -83,10 +98,10 @@ abstract final class DemoData {
       code: 'АУ-0112',
       illustration: 'headphones',
       background: AppColors.sand,
+      responsible: labAssistant,
       room: 'студія 12',
       summary: 'Шумозаглушення · Bluetooth 5.2',
       kit: ['Кабель 3,5 мм', 'Чохол'],
-      photos: [AppColors.sand],
       maxDays: 3,
       requiresApproval: false,
     ),
@@ -97,10 +112,10 @@ abstract final class DemoData {
       code: 'НБ-0207',
       illustration: 'laptop',
       background: AppColors.lilac,
+      responsible: labAssistant,
       room: 'ауд. 305',
       summary: '13" · 16 ГБ · 512 ГБ',
       kit: ['Зарядка USB-C', 'Чохол'],
-      photos: [AppColors.lilac, AppColors.stone],
       maxDays: 2,
     ),
     const Equipment(
@@ -110,10 +125,10 @@ abstract final class DemoData {
       code: 'ФТ-0155',
       illustration: 'camera',
       background: AppColors.sand,
+      responsible: labAssistant,
       room: 'ауд. 214',
       summary: 'Повнокадрова · 33 Мп · відео 4K60',
       kit: ['Акумулятор', 'SD 128 ГБ', 'Зарядка'],
-      photos: [AppColors.sand, AppColors.sky],
       maxDays: 3,
     ),
     const Equipment(
@@ -123,10 +138,10 @@ abstract final class DemoData {
       code: 'ПР-0044',
       illustration: 'projector',
       background: AppColors.stone,
+      responsible: labAssistant,
       room: 'ауд. 101',
       summary: '4000 лм · WXGA · 2×HDMI',
       kit: ['Пульт', 'Кабель HDMI'],
-      photos: [AppColors.stone],
       maxDays: 1,
       requiresApproval: false,
       condition: 'Добрий',
@@ -138,10 +153,10 @@ abstract final class DemoData {
       code: 'НБ-0213',
       illustration: 'laptop',
       background: AppColors.sky,
+      responsible: labAssistant,
       room: 'ауд. 305',
       summary: '13,4" · 16 ГБ · Ubuntu 24.04',
       kit: ['Зарядка USB-C'],
-      photos: [AppColors.sky],
       maxDays: 2,
     ),
     const Equipment(
@@ -151,10 +166,10 @@ abstract final class DemoData {
       code: 'АУ-0121',
       illustration: 'mic',
       background: AppColors.sage,
+      responsible: labAssistant,
       room: 'студія 12',
       summary: 'Динамічний · USB-C і XLR',
       kit: ['Кабель USB-C', 'Тримач'],
-      photos: [AppColors.sage],
       maxDays: 3,
       requiresApproval: false,
     ),

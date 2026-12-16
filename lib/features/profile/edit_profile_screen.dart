@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../app/routes.dart';
@@ -35,7 +35,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late final _name = TextEditingController(text: _user.displayName);
   late final _phone = TextEditingController(text: _initial.details.phone);
   late final _group = TextEditingController(text: _initial.details.group);
+  // що показувати в аватарці: нове фото з пристрою або поточне зі сховища
   late String? _photoUrl = _user.photoUrl;
+
+  // вибране, але ще не збережене фото; у сховище піде разом з рештою даних
+  String? _newPhotoPath;
+  bool _removePhoto = false;
 
   @override
   void dispose() {
@@ -46,15 +51,31 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   Future<void> _pickPhoto() async {
-    final url = await PhotoPicker.pick(context, current: _photoUrl);
-    if (url != null) setState(() => _photoUrl = url.isEmpty ? null : url);
+    final choice = await PhotoPicker.pick(context, canRemove: _photoUrl != null, title: 'Фото профілю');
+    if (!mounted || choice == null) return;
+    setState(() {
+      switch (choice) {
+        case PhotoPicked(:final localPath):
+          _newPhotoPath = _photoUrl = localPath;
+          _removePhoto = false;
+        case PhotoCleared():
+          _newPhotoPath = _photoUrl = null;
+          _removePhoto = true;
+      }
+    });
   }
 
   void _save() {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
     context.read<ProfileBloc>().add(
-      ProfileSaveRequested(fullName: _name.text, phone: _phone.text, group: _group.text, photoUrl: _photoUrl),
+      ProfileSaveRequested(
+        fullName: _name.text,
+        phone: _phone.text,
+        group: _group.text,
+        newPhotoPath: _newPhotoPath,
+        removePhoto: _removePhoto,
+      ),
     );
   }
 

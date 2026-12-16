@@ -2,12 +2,15 @@ import '../models/models.dart';
 import 'data_failure.dart';
 import 'live_list.dart';
 
-// каталог обладнання. екрани і блоки знають лише інтерфейс, тож потім підставимо firestore
+// каталог обладнання. екрани і блоки знають лише інтерфейс: у застосунку — firestore, у тестах — пам’ять
 abstract interface class EquipmentRepository {
   // весь каталог, включно зі списаним; оновлюється після кожної зміни
   Stream<List<Equipment>> watchAll();
 
-  // id видає сховище
+  // id для нової речі ще до запису, щоб під ним завантажити фото
+  String newId();
+
+  // якщо в draft порожній id, його видає сховище
   Future<Equipment> create(Equipment draft);
 
   Future<void> update(Equipment equipment);
@@ -28,10 +31,13 @@ class InMemoryEquipmentRepository implements EquipmentRepository {
   Stream<List<Equipment>> watchAll() => _list.watch();
 
   @override
+  String newId() => 'eq-${DateTime.now().microsecondsSinceEpoch}-${_seq++}';
+
+  @override
   Future<Equipment> create(Equipment draft) async {
     await _wait();
     _checkCode(draft.code, exceptId: null);
-    final created = draft.copyWith(id: 'eq-${DateTime.now().microsecondsSinceEpoch}-${_seq++}');
+    final created = draft.id.isEmpty ? draft.copyWith(id: newId()) : draft;
     _list.mutate((items) => items.insert(0, created));
     return created;
   }

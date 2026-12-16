@@ -1,10 +1,11 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../app/routes.dart';
 import '../../core/data/models/models.dart';
 import '../../core/data/repositories/auth_repository.dart';
+import '../../core/data/repositories/media_repository.dart';
 import '../../core/data/repositories/profile_repository.dart';
 import '../../core/forms/validators.dart';
 import '../../core/services/analytics_service.dart';
@@ -31,6 +32,7 @@ class RegisterScreen extends StatelessWidget {
     create: (context) => RegisterBloc(
       authRepository: context.read<AuthRepository>(),
       profileRepository: context.read<ProfileRepository>(),
+      mediaRepository: context.read<MediaRepository>(),
       analytics: context.read<AnalyticsService>(),
     ),
     child: const _RegisterView(),
@@ -70,8 +72,15 @@ class _RegisterViewState extends State<_RegisterView> {
 
   Future<void> _pickPhoto() async {
     final bloc = context.read<RegisterBloc>();
-    final url = await PhotoPicker.pick(context, current: bloc.state.photoUrl);
-    if (url != null) bloc.add(RegisterPhotoChanged(url.isEmpty ? null : url));
+    final choice = await PhotoPicker.pick(context, canRemove: bloc.state.photoPath != null, title: 'Фото профілю');
+    switch (choice) {
+      case PhotoPicked(:final localPath):
+        bloc.add(RegisterPhotoChanged(localPath));
+      case PhotoCleared():
+        bloc.add(const RegisterPhotoChanged(null));
+      case null:
+        break;
+    }
   }
 
   void _submit() {
@@ -87,7 +96,10 @@ class _RegisterViewState extends State<_RegisterView> {
       context: context,
       builder: (ctx) => CupertinoAlertDialog(
         title: const Text('Акаунт створено'),
-        content: Text('Ми надіслали лист для підтвердження на ${state.email}.'),
+        content: Text(
+          'Ми надіслали лист для підтвердження на ${state.email}.'
+          '${state.warning == null ? '' : '\n\n${state.warning}'}',
+        ),
         actions: [
           CupertinoDialogAction(isDefaultAction: true, onPressed: () => Navigator.pop(ctx), child: const Text('Добре')),
         ],
@@ -115,7 +127,7 @@ class _RegisterViewState extends State<_RegisterView> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        _PhotoPicker(photoUrl: state.photoUrl, initials: _initials, onTap: _pickPhoto),
+                        _PhotoPicker(photoPath: state.photoPath, initials: _initials, onTap: _pickPhoto),
                         const SizedBox(height: 24),
                         const MonoLabel('Я —'),
                         const SizedBox(height: 8),
@@ -215,9 +227,9 @@ class _RegisterViewState extends State<_RegisterView> {
 }
 
 class _PhotoPicker extends StatelessWidget {
-  const _PhotoPicker({required this.photoUrl, required this.initials, required this.onTap});
+  const _PhotoPicker({required this.photoPath, required this.initials, required this.onTap});
 
-  final String? photoUrl;
+  final String? photoPath;
   final String initials;
   final VoidCallback onTap;
 
@@ -233,8 +245,8 @@ class _PhotoPicker extends StatelessWidget {
           Stack(
             clipBehavior: Clip.none,
             children: [
-              if (photoUrl != null)
-                UserAvatar(initials: initials, photoUrl: photoUrl, size: 80)
+              if (photoPath != null)
+                UserAvatar(initials: initials, photoUrl: photoPath, size: 80)
               else
                 Container(
                   width: 80,
@@ -257,7 +269,7 @@ class _PhotoPicker extends StatelessWidget {
                     shape: BoxShape.circle,
                     border: Border.all(color: AppColors.paper, width: 2),
                   ),
-                  child: Center(child: AppIcon(photoUrl == null ? 'plus' : 'pencil', size: 14, color: Colors.white)),
+                  child: Center(child: AppIcon(photoPath == null ? 'plus' : 'pencil', size: 14, color: Colors.white)),
                 ),
               ),
             ],

@@ -19,3 +19,10 @@ final class RequestDecisionMade extends RequestsEvent {
   // причина відмови
   final String? reason;
 }
+
+// відскановано qr з пропуску (або введено код вручну): видати, якщо заявку підтверджено
+final class RequestScanned extends RequestsEvent {
+  const RequestScanned(this.raw);
+
+  final String raw;
+}

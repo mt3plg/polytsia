@@ -1,0 +1,90 @@
+rules_version = '2';
+
+// доступ до колекцій «Полиці»: users, categories, equipment, bookings, notifications.
+// роль береться з документа users/{uid}; каталог і заявки веде лише лаборант
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(uid) {
+      return signedIn() && request.auth.uid == uid;
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isLab() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && userDoc().data.role == 'labAssistant';
+    }
+
+    // змінено лише перелічені поля
+    function onlyChanged(keys) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys);
+    }
+
+    // профіль: читає і змінює лише власник; роль обирається під час реєстрації і далі не змінюється
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid)
+        && request.resource.data.role in ['student', 'teacher', 'labAssistant']
+        && request.resource.data.email == request.auth.token.email;
+      allow update: if isOwner(uid)
+        && request.resource.data.role == resource.data.role
+        && request.resource.data.email == resource.data.email;
+      allow delete: if isOwner(uid);
+    }
+
+    // категорії бачать усі, створює лаборант
+    match /categories/{id} {
+      allow read: if signedIn();
+      allow write: if isLab();
+    }
+
+    // каталог: читають усі, змінює лаборант.
+    // bookingRev — лічильник, який збільшує транзакція бронювання, щоб два записи на один час не пройшли одночасно
+    match /equipment/{id} {
+      allow read: if signedIn();
+      allow create, delete: if isLab();
+      allow update: if isLab() || (signedIn() && onlyChanged(['bookingRev']));
+    }
+
+    // бронювання: зайнятість бачать усі, змінює власник або лаборант
+    match /bookings/{id} {
+      allow read: if signedIn();
+
+      // нова заявка — лише від свого імені; одразу «підтверджено» лише для речей без підтвердження
+      allow create: if signedIn()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.end > request.resource.data.start
+        && (request.resource.data.status == 'pending'
+          || (request.resource.data.status == 'confirmed'
+            && get(/databases/$(database)/documents/equipment/$(request.resource.data.equipmentId)).data.requiresApproval == false));
+
+      // власник змінює час, мету, коментар, нагадування або скасовує; підтвердити чи видати сам собі не може
+      allow update: if isOwner(resource.data.userId)
+        && onlyChanged(['start', 'end', 'purpose', 'note', 'remind', 'status', 'updatedAt'])
+        && request.resource.data.end > request.resource.data.start
+        && request.resource.data.status in [resource.data.status, 'pending', 'cancelled']
+        && !(resource.data.status == 'pending' && request.resource.data.status == 'confirmed');
+
+      // рішення по заявках, видача і повернення
+      allow update: if isLab();
+
+      // лише разом з видаленням свого акаунта
+      allow delete: if isOwner(resource.data.userId);
+    }
+
+    // сповіщення: читає і позначає прочитаним лише отримувач
+    match /notifications/{id} {
+      allow read, delete: if isOwner(resource.data.userId);
+      allow update: if isOwner(resource.data.userId) && onlyChanged(['read']);
+      allow create: if isLab() || isOwner(request.resource.data.userId);
+    }
+  }
+}

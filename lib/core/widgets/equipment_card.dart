@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../data/models/models.dart';
 import '../theme/app_colors.dart';
@@ -58,6 +58,7 @@ class EquipmentCard extends StatelessWidget {
                       EquipmentIllustration(
                         kind: e.illustration,
                         background: e.background,
+                        photoUrl: e.cover?.thumbUrl,
                         size: width - 12,
                         radius: 16,
                       ),

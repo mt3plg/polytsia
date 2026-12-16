@@ -11,9 +11,9 @@ final class RegisterRoleSelected extends RegisterEvent {
 }
 
 final class RegisterPhotoChanged extends RegisterEvent {
-  const RegisterPhotoChanged(this.photoUrl);
+  const RegisterPhotoChanged(this.photoPath);
 
-  final String? photoUrl;
+  final String? photoPath;
 }
 
 final class RegisterAgreementToggled extends RegisterEvent {

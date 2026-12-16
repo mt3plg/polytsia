@@ -66,5 +66,9 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSCameraUsageDescription</key>
+	<string>Камера потрібна, щоб сканувати інвентарні бірки та QR-коди бронювань, а також фотографувати профіль і обладнання.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Доступ до фото потрібен, щоб вибрати фото профілю або обладнання з галереї.</string>
 </dict>
 </plist>

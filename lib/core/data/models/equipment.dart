@@ -1,6 +1,8 @@
 import 'package:equatable/equatable.dart';
 import 'package:flutter/painting.dart';
 
+import 'media_file.dart';
+
 // стан самої речі, незалежно від бронювань
 enum EquipmentState {
   available('Доступно'),
@@ -25,6 +27,7 @@ class Equipment extends Equatable {
     this.summary = '',
     this.kit = const [],
     this.photos = const [],
+    this.responsible = '',
     this.maxDays = 3,
     this.requiresApproval = true,
     this.condition = 'Відмінний',
@@ -42,7 +45,7 @@ class Equipment extends Equatable {
   // інвентарний номер, типу ФТ-0142
   final String code;
 
-  // файл з assets/illustrations
+  // файл з assets/illustrations: обкладинка, поки немає справжніх фото
   final String illustration;
   final Color background;
 
@@ -55,8 +58,11 @@ class Equipment extends Equatable {
   // що йде в комплекті
   final List<String> kit;
 
-  // фото поки що — кольорові підкладки під ілюстрацію, справжні знімки будуть у storage
-  final List<Color> photos;
+  // справжні фото з камери чи галереї (firebase storage), перше — обкладинка в каталозі
+  final List<MediaFile> photos;
+
+  // відповідальна особа — лаборант, який останнім вніс зміни
+  final String responsible;
 
   // максимальний термін бронювання, діб
   final int maxDays;
@@ -67,7 +73,7 @@ class Equipment extends Equatable {
   final EquipmentState state;
   final DateTime? serviceUntil;
 
-  List<Color> get gallery => photos.isEmpty ? [background] : photos;
+  MediaFile? get cover => photos.isEmpty ? null : photos.first;
 
   Equipment copyWith({
     String? id,
@@ -79,7 +85,8 @@ class Equipment extends Equatable {
     String? room,
     String? summary,
     List<String>? kit,
-    List<Color>? photos,
+    List<MediaFile>? photos,
+    String? responsible,
     int? maxDays,
     bool? requiresApproval,
     String? condition,
@@ -96,6 +103,7 @@ class Equipment extends Equatable {
     summary: summary ?? this.summary,
     kit: kit ?? this.kit,
     photos: photos ?? this.photos,
+    responsible: responsible ?? this.responsible,
     maxDays: maxDays ?? this.maxDays,
     requiresApproval: requiresApproval ?? this.requiresApproval,
     condition: condition ?? this.condition,
@@ -115,6 +123,7 @@ class Equipment extends Equatable {
     summary,
     kit,
     photos,
+    responsible,
     maxDays,
     requiresApproval,
     condition,

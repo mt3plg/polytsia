@@ -1,6 +1,8 @@
 import 'package:bloc_test/bloc_test.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:polytsia/core/data/models/models.dart';
+import 'package:polytsia/core/data/repositories/data_failure.dart';
+import 'package:polytsia/core/data/repositories/media_repository.dart';
 import 'package:polytsia/core/data/repositories/profile_repository.dart';
 import 'package:polytsia/core/data/storage/preferences_store.dart';
 import 'package:polytsia/features/auth/bloc/auth_bloc.dart';
@@ -14,6 +16,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../fake_auth_repository.dart';
 
 const _email = 'o.kovalenko@lpnu.ua';
+const _oldPhoto = MediaFile(
+  path: 'users/uid-p/1.jpg',
+  url: 'https://example.com/1.jpg',
+  thumbPath: 'users/uid-p/1_thumb.jpg',
+  thumbUrl: 'https://example.com/1_thumb.jpg',
+  size: 100,
+);
 const _password = 'Polytsia1';
 
 void main() {
@@ -21,8 +30,10 @@ void main() {
   late SharedPreferences prefs;
   late PreferencesStore store;
   late LocalProfileRepository profiles;
+  late InMemoryMediaRepository media;
 
   setUp(() async {
+    media = InMemoryMediaRepository();
     SharedPreferences.setMockInitialValues({});
     prefs = await SharedPreferences.getInstance();
     store = PreferencesStore(prefs);
@@ -91,8 +102,8 @@ void main() {
 
   group('RegisterBloc', () {
     blocTest<RegisterBloc, RegisterState>(
-      'роль і телефон потрапляють у локальний профіль',
-      build: () => RegisterBloc(authRepository: auth, profileRepository: profiles),
+      'ПІБ, пошта, роль і телефон потрапляють у профіль users/{uid}',
+      build: () => RegisterBloc(authRepository: auth, profileRepository: profiles, mediaRepository: media),
       act: (bloc) => bloc
         ..add(const RegisterRoleSelected(UserRole.labAssistant))
         ..add(
@@ -114,13 +125,69 @@ void main() {
       ],
       verify: (_) async {
         final saved = await profiles.load(auth.currentUser!.uid);
-        expect(saved, const UserProfile(phone: '+380671112233', role: UserRole.labAssistant));
+        expect(
+          saved,
+          const UserProfile(
+            fullName: 'Ірина Петренко',
+            email: 'i.petrenko@example.com',
+            phone: '+380671112233',
+            role: UserRole.labAssistant,
+          ),
+        );
+        expect(media.uploaded, isEmpty);
       },
     );
 
     blocTest<RegisterBloc, RegisterState>(
+      'фото з пристрою завантажується у users/{uid} після створення акаунта',
+      build: () => RegisterBloc(authRepository: auth, profileRepository: profiles, mediaRepository: media),
+      act: (bloc) => bloc
+        ..add(const RegisterPhotoChanged('/tmp/me.jpg'))
+        ..add(
+          const RegisterSubmitted(
+            fullName: 'Ірина Петренко',
+            email: 'i.p@example.com',
+            phone: '',
+            password: 'Polytsia1',
+          ),
+        ),
+      skip: 2,
+      expect: () => [isA<RegisterState>().having((s) => s.status, 'status', RegisterStatus.success)],
+      verify: (_) async {
+        final uid = auth.currentUser!.uid;
+        expect(media.uploaded.single.path, startsWith('users/$uid/'));
+        expect((await profiles.load(uid)).photo, media.uploaded.single);
+        expect(auth.currentUser!.photoUrl, media.uploaded.single.url);
+      },
+    );
+
+    blocTest<RegisterBloc, RegisterState>(
+      'фото не завантажилось — акаунт усе одно створено, з попередженням',
+      build: () {
+        media.failWith = const DataFailure('Немає з’єднання з сервером.');
+        return RegisterBloc(authRepository: auth, profileRepository: profiles, mediaRepository: media);
+      },
+      act: (bloc) => bloc
+        ..add(const RegisterPhotoChanged('/tmp/me.jpg'))
+        ..add(
+          const RegisterSubmitted(
+            fullName: 'Ірина Петренко',
+            email: 'i.p@example.com',
+            phone: '',
+            password: 'Polytsia1',
+          ),
+        ),
+      skip: 2,
+      expect: () => [
+        isA<RegisterState>()
+            .having((s) => s.status, 'status', RegisterStatus.success)
+            .having((s) => s.warning, 'warning', contains('фото')),
+      ],
+    );
+
+    blocTest<RegisterBloc, RegisterState>(
       'зайнята пошта → failure',
-      build: () => RegisterBloc(authRepository: auth, profileRepository: profiles),
+      build: () => RegisterBloc(authRepository: auth, profileRepository: profiles, mediaRepository: media),
       act: (bloc) =>
           bloc.add(const RegisterSubmitted(fullName: 'Хтось Інший', email: _email, phone: '', password: 'Polytsia1')),
       expect: () => [
@@ -131,7 +198,7 @@ void main() {
 
     blocTest<RegisterBloc, RegisterState>(
       'без згоди з правилами запит не йде',
-      build: () => RegisterBloc(authRepository: auth, profileRepository: profiles),
+      build: () => RegisterBloc(authRepository: auth, profileRepository: profiles, mediaRepository: media),
       act: (bloc) => bloc
         ..add(const RegisterAgreementToggled())
         ..add(const RegisterSubmitted(fullName: 'А Б', email: 'a@example.com', phone: '', password: 'Polytsia1')),
@@ -140,11 +207,11 @@ void main() {
 
     blocTest<RegisterBloc, RegisterState>(
       'фото можна обрати і прибрати',
-      build: () => RegisterBloc(authRepository: auth, profileRepository: profiles),
+      build: () => RegisterBloc(authRepository: auth, profileRepository: profiles, mediaRepository: media),
       act: (bloc) => bloc
-        ..add(const RegisterPhotoChanged('https://example.com/a.png'))
+        ..add(const RegisterPhotoChanged('/tmp/a.jpg'))
         ..add(const RegisterPhotoChanged(null)),
-      expect: () => [const RegisterState(photoUrl: 'https://example.com/a.png'), const RegisterState()],
+      expect: () => [const RegisterState(photoPath: '/tmp/a.jpg'), const RegisterState()],
     );
   });
 
@@ -216,7 +283,7 @@ void main() {
     blocTest<ProfileBloc, ProfileState>(
       'завантажує локальний профіль користувача',
       setUp: () => profiles.save(user.uid, const UserProfile(group: 'ПЗ-33', role: UserRole.teacher)),
-      build: () => ProfileBloc(authRepository: auth, profileRepository: profiles),
+      build: () => ProfileBloc(authRepository: auth, profileRepository: profiles, mediaRepository: media),
       act: (bloc) => bloc.add(const ProfileUserChanged(user)),
       expect: () => [
         const ProfileState(status: ProfileStatus.loading, user: user),
@@ -229,9 +296,9 @@ void main() {
     );
 
     blocTest<ProfileBloc, ProfileState>(
-      'збереження: ім’я йде в auth, телефон і група — у SharedPreferences, роль не змінюється',
+      'збереження: ім’я йде в auth, телефон і група — у профіль, роль не змінюється',
       setUp: () => profiles.save(user.uid, const UserProfile(role: UserRole.labAssistant)),
-      build: () => ProfileBloc(authRepository: auth, profileRepository: profiles),
+      build: () => ProfileBloc(authRepository: auth, profileRepository: profiles, mediaRepository: media),
       act: (bloc) async {
         bloc.add(const ProfileUserChanged(user));
         await pumpEventQueue();
@@ -250,15 +317,79 @@ void main() {
       verify: (bloc) async {
         expect(
           await profiles.load(user.uid),
-          const UserProfile(phone: '+380501234567', group: 'ПЗ-31', role: UserRole.labAssistant),
+          const UserProfile(
+            fullName: 'Петро Нечуй',
+            email: 'p@example.com',
+            phone: '+380501234567',
+            group: 'ПЗ-31',
+            role: UserRole.labAssistant,
+          ),
         );
         expect(bloc.state.isAdmin, isTrue);
       },
     );
 
     blocTest<ProfileBloc, ProfileState>(
+      'нове фото: завантаження у users/{uid}, посилання в auth і профілі, старе фото видаляється',
+      setUp: () => profiles.save(user.uid, const UserProfile(photo: _oldPhoto)),
+      build: () => ProfileBloc(authRepository: auth, profileRepository: profiles, mediaRepository: media),
+      act: (bloc) async {
+        bloc.add(const ProfileUserChanged(user));
+        await pumpEventQueue();
+        bloc.add(
+          const ProfileSaveRequested(fullName: 'Петро Іваненко', phone: '', group: '', newPhotoPath: '/tmp/new.jpg'),
+        );
+        await pumpEventQueue();
+      },
+      verify: (bloc) async {
+        final uploaded = media.uploaded.single;
+        expect(uploaded.path, startsWith('users/${user.uid}/'));
+        expect((await profiles.load(user.uid)).photo, uploaded);
+        expect(auth.currentUser!.photoUrl, uploaded.url);
+        expect(media.deleted, [_oldPhoto]);
+      },
+    );
+
+    blocTest<ProfileBloc, ProfileState>(
+      'прибрати фото',
+      setUp: () => profiles.save(user.uid, const UserProfile(photo: _oldPhoto)),
+      build: () => ProfileBloc(authRepository: auth, profileRepository: profiles, mediaRepository: media),
+      act: (bloc) async {
+        bloc.add(const ProfileUserChanged(user));
+        await pumpEventQueue();
+        bloc.add(const ProfileSaveRequested(fullName: 'Петро Іваненко', phone: '', group: '', removePhoto: true));
+        await pumpEventQueue();
+      },
+      verify: (bloc) async {
+        expect((await profiles.load(user.uid)).photo, isNull);
+        expect(auth.currentUser!.photoUrl, isNull);
+        expect(media.deleted, [_oldPhoto]);
+      },
+    );
+
+    blocTest<ProfileBloc, ProfileState>(
+      'сховище недоступне — профіль не змінюється, показуємо помилку',
+      build: () {
+        media.failWith = const DataFailure('Немає з’єднання з сервером.');
+        return ProfileBloc(authRepository: auth, profileRepository: profiles, mediaRepository: media);
+      },
+      act: (bloc) async {
+        bloc.add(const ProfileUserChanged(user));
+        await pumpEventQueue();
+        bloc.add(const ProfileSaveRequested(fullName: 'Інше Ім’я', phone: '', group: '', newPhotoPath: '/tmp/x.jpg'));
+      },
+      skip: 3,
+      expect: () => [
+        isA<ProfileState>()
+            .having((s) => s.status, 'status', ProfileStatus.failure)
+            .having((s) => s.error, 'error', 'Немає з’єднання з сервером.'),
+      ],
+      verify: (_) => expect(auth.currentUser!.displayName, 'Петро Іваненко'),
+    );
+
+    blocTest<ProfileBloc, ProfileState>(
       'вихід очищає стан',
-      build: () => ProfileBloc(authRepository: auth, profileRepository: profiles),
+      build: () => ProfileBloc(authRepository: auth, profileRepository: profiles, mediaRepository: media),
       act: (bloc) async {
         bloc.add(const ProfileUserChanged(user));
         await pumpEventQueue();

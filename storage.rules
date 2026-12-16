@@ -1,0 +1,32 @@
+rules_version = '2';
+
+// фото профілю і фото обладнання. файли бачать лише користувачі застосунку
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    // jpeg після стиснення займає до 400 КБ, ліміт із запасом
+    function isPhoto() {
+      return request.resource.contentType == 'image/jpeg'
+        && request.resource.size < 2 * 1024 * 1024;
+    }
+
+    function isLab() {
+      return request.auth != null
+        && firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role == 'labAssistant';
+    }
+
+    // фото профілю: users/{uid}/{мітка часу}.jpg і {мітка часу}_thumb.jpg; змінює лише власник
+    match /users/{uid}/{file} {
+      allow read: if request.auth != null;
+      allow create, update: if request.auth != null && request.auth.uid == uid && isPhoto();
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+
+    // фото обладнання: equipment/{id}/{файл}.jpg і мініатюри; додає і видаляє лаборант
+    match /equipment/{equipmentId}/{file} {
+      allow read: if request.auth != null;
+      allow create, update: if isLab() && isPhoto();
+      allow delete: if isLab();
+    }
+  }
+}

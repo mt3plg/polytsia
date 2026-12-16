@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 // штрихкод просто для краси
 class Barcode extends StatelessWidget {
@@ -37,19 +38,29 @@ class _BarcodePainter extends CustomPainter {
   bool shouldRepaint(_BarcodePainter old) => old.color != color || old.seed != seed;
 }
 
-// фейковий qr, нічого не кодує
+// qr-код бронювання (фв-8): лаборант сканує його під час видачі (фв-13).
+// без data — декоративний знак, як у макеті, для місць, де код не потрібен
 class QrCodeMark extends StatelessWidget {
-  const QrCodeMark({super.key, this.size = 56});
+  const QrCodeMark({super.key, this.size = 56, this.data});
 
   final double size;
+  final String? data;
 
   @override
   Widget build(BuildContext context) => Container(
     width: size,
     height: size,
-    padding: const EdgeInsets.all(4),
-    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(6)),
-    child: const CustomPaint(painter: _QrPainter()),
+    padding: EdgeInsets.all(size > 100 ? 10 : 4),
+    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(size > 100 ? 16 : 6)),
+    child: data == null
+        ? const CustomPaint(painter: _QrPainter())
+        : QrImageView(
+            data: data!,
+            padding: EdgeInsets.zero,
+            backgroundColor: Colors.white,
+            eyeStyle: const QrEyeStyle(eyeShape: QrEyeShape.square, color: Colors.black),
+            dataModuleStyle: const QrDataModuleStyle(dataModuleShape: QrDataModuleShape.square, color: Colors.black),
+          ),
   );
 }
 

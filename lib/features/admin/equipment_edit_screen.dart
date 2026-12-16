@@ -1,12 +1,15 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../app/routes.dart';
 import '../../core/data/models/models.dart';
+import '../../core/data/repositories/auth_repository.dart';
 import '../../core/data/repositories/booking_repository.dart';
+import '../../core/data/repositories/category_repository.dart';
 import '../../core/data/repositories/equipment_repository.dart';
+import '../../core/data/repositories/media_repository.dart';
 import '../../core/services/analytics_service.dart';
 import '../../core/services/clock.dart';
 import '../../core/theme/app_colors.dart';
@@ -15,6 +18,7 @@ import '../../core/theme/app_theme.dart';
 import '../../core/utils/dates.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/app_icon.dart';
+import '../../core/widgets/app_photo.dart';
 import '../../core/widgets/app_text_field.dart';
 import '../../core/widgets/brand_switch.dart';
 import '../../core/widgets/form_message.dart';
@@ -22,7 +26,8 @@ import '../../core/widgets/labels.dart';
 import '../../core/widgets/notice.dart';
 import '../../core/widgets/round_icon_button.dart';
 import '../catalog/bloc/catalog_bloc.dart';
-import 'bloc/equipment_form_cubit.dart';
+import '../profile/photo_picker.dart';
+import 'bloc/equipment_form_bloc.dart';
 
 // створення (equipmentId == null) і редагування речі для лаборанта
 class EquipmentEditScreen extends StatelessWidget {
@@ -39,10 +44,17 @@ class EquipmentEditScreen extends StatelessWidget {
         body: Center(child: Text('Цієї позиції вже немає', style: AppTextStyles.secondary)),
       );
     }
+    final catalog = context.read<CatalogBloc>().state;
+    final account = context.read<AuthRepository>().currentUser;
     return BlocProvider(
-      create: (context) => EquipmentFormCubit(
+      create: (context) => EquipmentFormBloc(
         equipmentRepository: context.read<EquipmentRepository>(),
         bookingRepository: context.read<BookingRepository>(),
+        mediaRepository: context.read<MediaRepository>(),
+        categoryRepository: context.read<CategoryRepository>(),
+        // відповідальна особа — лаборант, який вносить річ у каталог
+        responsible: initial?.responsible.isNotEmpty == true ? initial!.responsible : (account?.name ?? ''),
+        knownCategories: {for (final c in catalog.categoryList) c.name},
         initial: initial,
         clock: context.read<Clock>(),
         analytics: context.read<AnalyticsService>(),
@@ -62,7 +74,7 @@ class _EditView extends StatefulWidget {
 class _EditViewState extends State<_EditView> {
   static const _kinds = ['camera', 'projector', 'laptop', 'mic', 'headphones', 'vr', 'printer'];
   final _formKey = GlobalKey<FormState>();
-  late final Equipment _start = context.read<EquipmentFormCubit>().state.draft;
+  late final Equipment _start = context.read<EquipmentFormBloc>().state.draft;
   late final _name = TextEditingController(text: _start.name);
   late final _code = TextEditingController(text: _start.code);
   late final _summary = TextEditingController(text: _start.summary);
@@ -80,13 +92,13 @@ class _EditViewState extends State<_EditView> {
   void _save() {
     FocusScope.of(context).unfocus();
     if (!_formKey.currentState!.validate()) return;
-    context.read<EquipmentFormCubit>().save();
+    context.read<EquipmentFormBloc>().add(const EquipmentSaveRequested());
   }
 
   // незбережені зміни не губимо мовчки
   Future<void> _close() async {
-    final cubit = context.read<EquipmentFormCubit>();
-    if (cubit.state.dirty) {
+    final bloc = context.read<EquipmentFormBloc>();
+    if (bloc.state.dirty) {
       final drop = await confirmDestructive(
         context,
         title: 'Скасувати зміни?',
@@ -100,19 +112,26 @@ class _EditViewState extends State<_EditView> {
   }
 
   Future<void> _delete() async {
-    final cubit = context.read<EquipmentFormCubit>();
+    final bloc = context.read<EquipmentFormBloc>();
     final ok = await confirmDestructive(
       context,
       title: 'Видалити з каталогу?',
-      message: '${cubit.state.draft.name} зникне з каталогу. Історія бронювань лишиться.',
+      message: '${bloc.state.draft.name} зникне з каталогу. Історія бронювань лишиться.',
       confirm: 'Видалити',
       cancel: 'Скасувати',
     );
-    if (ok) await cubit.delete();
+    if (ok) bloc.add(const EquipmentDeleteRequested());
+  }
+
+  // фв-12/фв-14: фото з камери або галереї; у сховище піде під час збереження
+  Future<void> _addPhoto() async {
+    final bloc = context.read<EquipmentFormBloc>();
+    final choice = await PhotoPicker.pick(context, canRemove: false, title: 'Фото обладнання');
+    if (choice case PhotoPicked(:final localPath)) bloc.add(EquipmentPhotoAdded(localPath));
   }
 
   Future<void> _pickCategory(EquipmentFormState state) async {
-    final cubit = context.read<EquipmentFormCubit>();
+    final bloc = context.read<EquipmentFormBloc>();
     final catalog = context.read<CatalogBloc>().state;
     final picked = await showModalBottomSheet<String>(
       context: context,
@@ -125,11 +144,17 @@ class _EditViewState extends State<_EditView> {
     if (picked == null) return;
     // для існуючої категорії беремо ту саму ілюстрацію, що в інших речей
     final sample = catalog.equipment.where((e) => e.category == picked).firstOrNull;
-    cubit.setCategory(picked, illustration: state.isNew ? sample?.illustration : null);
+    bloc.add(
+      EquipmentCategoryChanged(
+        picked,
+        // іконка категорії з колекції, інакше — як у інших речей цієї категорії
+        illustration: state.isNew ? (catalog.categoryNamed(picked)?.icon ?? sample?.illustration) : null,
+      ),
+    );
   }
 
   Future<void> _pickServiceDate(DateTime initial) async {
-    final cubit = context.read<EquipmentFormCubit>();
+    final bloc = context.read<EquipmentFormBloc>();
     final today = Dates.dateOnly(context.read<Clock>().now());
     var value = initial.isBefore(today) ? today : initial;
     final picked = await showCupertinoModalPopup<DateTime>(
@@ -165,7 +190,7 @@ class _EditViewState extends State<_EditView> {
         ),
       ),
     );
-    if (picked != null) cubit.setServiceUntil(Dates.dateOnly(picked));
+    if (picked != null) bloc.add(EquipmentServiceUntilChanged(Dates.dateOnly(picked)));
   }
 
   void _onStatus(BuildContext context, EquipmentFormState state) {
@@ -182,11 +207,11 @@ class _EditViewState extends State<_EditView> {
 
   @override
   Widget build(BuildContext context) {
-    return BlocConsumer<EquipmentFormCubit, EquipmentFormState>(
+    return BlocConsumer<EquipmentFormBloc, EquipmentFormState>(
       listenWhen: (prev, next) => prev.status != next.status,
       listener: _onStatus,
       builder: (context, state) {
-        final cubit = context.read<EquipmentFormCubit>();
+        final bloc = context.read<EquipmentFormBloc>();
         final d = state.draft;
         return PopScope(
           canPop: !state.dirty,
@@ -233,12 +258,13 @@ class _EditViewState extends State<_EditView> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            MonoLabel('Фото (${d.photos.length}/${Equipment.maxPhotos})', size: 12),
+                            MonoLabel('Фото (${state.photos.length}/${Equipment.maxPhotos})', size: 12),
                             const SizedBox(height: 10),
                             _Photos(
-                              equipment: d,
-                              onAdd: d.photos.length < Equipment.maxPhotos ? cubit.addPhoto : null,
-                              onRemove: cubit.removePhoto,
+                              photos: state.photos,
+                              illustration: d.illustration,
+                              onAdd: state.canAddPhoto && !state.busy ? _addPhoto : null,
+                              onRemove: (i) => bloc.add(EquipmentPhotoRemoved(i)),
                             ),
                             const SizedBox(height: 18),
                             const MonoLabel('Ілюстрація', size: 12),
@@ -252,7 +278,7 @@ class _EditViewState extends State<_EditView> {
                                 itemBuilder: (_, i) => _KindTile(
                                   kind: _kinds[i],
                                   selected: d.illustration == _kinds[i],
-                                  onTap: () => cubit.setIllustration(_kinds[i]),
+                                  onTap: () => bloc.add(EquipmentIllustrationChanged(_kinds[i])),
                                 ),
                               ),
                             ),
@@ -263,7 +289,7 @@ class _EditViewState extends State<_EditView> {
                               hint: 'Canon EOS R6',
                               textInputAction: TextInputAction.next,
                               validator: EquipmentValidators.name,
-                              onChanged: cubit.setName,
+                              onChanged: (v) => bloc.add(EquipmentNameChanged(v)),
                             ),
                             const SizedBox(height: 14),
                             Row(
@@ -280,7 +306,7 @@ class _EditViewState extends State<_EditView> {
                                     hint: 'ФТ-0142',
                                     textInputAction: TextInputAction.next,
                                     validator: EquipmentValidators.code,
-                                    onChanged: cubit.setCode,
+                                    onChanged: (v) => bloc.add(EquipmentCodeChanged(v)),
                                   ),
                                 ),
                               ],
@@ -291,7 +317,7 @@ class _EditViewState extends State<_EditView> {
                               controller: _summary,
                               hint: 'Повнокадрова · 20 Мп · відео 4K',
                               textInputAction: TextInputAction.next,
-                              onChanged: cubit.setSummary,
+                              onChanged: (v) => bloc.add(EquipmentSummaryChanged(v)),
                             ),
                             const SizedBox(height: 14),
                             AppTextField(
@@ -299,7 +325,7 @@ class _EditViewState extends State<_EditView> {
                               controller: _kit,
                               hint: 'Акумулятор, Зарядка',
                               textInputAction: TextInputAction.next,
-                              onChanged: cubit.setKit,
+                              onChanged: (v) => bloc.add(EquipmentKitChanged(v)),
                             ),
                             const SizedBox(height: 22),
                             const MonoLabel('Умови видачі', size: 12),
@@ -307,9 +333,9 @@ class _EditViewState extends State<_EditView> {
                             _Conditions(
                               room: _room,
                               equipment: d,
-                              onRoom: cubit.setRoom,
-                              onDays: cubit.changeMaxDays,
-                              onApproval: cubit.setRequiresApproval,
+                              onRoom: (v) => bloc.add(EquipmentRoomChanged(v)),
+                              onDays: (delta) => bloc.add(EquipmentMaxDaysStepped(delta)),
+                              onApproval: (v) => bloc.add(EquipmentApprovalToggled(v)),
                             ),
                             const SizedBox(height: 22),
                             const MonoLabel('Стан', size: 12),
@@ -318,7 +344,11 @@ class _EditViewState extends State<_EditView> {
                               spacing: 8,
                               children: [
                                 for (final s in EquipmentState.values)
-                                  ChoicePill(label: s.label, selected: d.state == s, onTap: () => cubit.setState(s)),
+                                  ChoicePill(
+                                    label: s.label,
+                                    selected: d.state == s,
+                                    onTap: () => bloc.add(EquipmentStateChanged(s)),
+                                  ),
                               ],
                             ),
                             if (d.state == EquipmentState.service && d.serviceUntil != null) ...[
@@ -363,9 +393,10 @@ class _EditViewState extends State<_EditView> {
 }
 
 class _Photos extends StatelessWidget {
-  const _Photos({required this.equipment, required this.onAdd, required this.onRemove});
+  const _Photos({required this.photos, required this.illustration, required this.onAdd, required this.onRemove});
 
-  final Equipment equipment;
+  final List<FormPhoto> photos;
+  final String illustration;
   final VoidCallback? onAdd;
   final ValueChanged<int> onRemove;
 
@@ -376,16 +407,26 @@ class _Photos extends StatelessWidget {
       scrollDirection: Axis.horizontal,
       clipBehavior: Clip.none,
       children: [
-        for (var i = 0; i < equipment.photos.length; i++) ...[
+        for (var i = 0; i < photos.length; i++) ...[
           Stack(
             clipBehavior: Clip.none,
             children: [
-              Container(
-                width: 112,
-                height: 112,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(color: equipment.photos[i], borderRadius: BorderRadius.circular(22)),
-                child: SvgPicture.asset('assets/illustrations/${equipment.illustration}.svg'),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(22),
+                child: SizedBox.square(
+                  dimension: 112,
+                  child: AppPhoto(
+                    photos[i].preview,
+                    cacheWidth: 336,
+                    placeholder: ColoredBox(
+                      color: AppColors.line,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: SvgPicture.asset('assets/illustrations/$illustration.svg'),
+                      ),
+                    ),
+                  ),
+                ),
               ),
               if (i == 0)
                 Positioned(

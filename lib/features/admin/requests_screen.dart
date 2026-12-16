@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/data/models/models.dart';
@@ -14,8 +14,10 @@ import '../../core/widgets/labels.dart';
 import '../../core/widgets/notice.dart';
 import '../../core/widgets/occupancy_bar.dart';
 import '../../core/widgets/screen_header.dart';
+import '../../core/widgets/round_icon_button.dart';
 import '../../core/widgets/segment_tabs.dart';
 import '../../core/widgets/user_avatar.dart';
+import '../scanner/scan_screen.dart';
 import 'bloc/requests_bloc.dart';
 
 // заявки для лаборанта: нові → підтверджені → видані
@@ -28,6 +30,19 @@ class RequestsScreen extends StatefulWidget {
 
 class _RequestsScreenState extends State<RequestsScreen> {
   int _tab = 0;
+
+  Future<void> _scan() async {
+    final bloc = context.read<RequestsBloc>();
+    final raw = await ScanScreen.open(
+      context,
+      title: 'Видача за QR-кодом',
+      hint: 'Наведіть камеру на QR-код у пропуску користувача',
+      manualLabel: 'Код бронювання',
+    );
+    if (raw == null || !mounted) return;
+    bloc.add(RequestScanned(raw));
+    setState(() => _tab = 2);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -42,7 +57,11 @@ class _RequestsScreenState extends State<RequestsScreen> {
           body: SafeArea(
             child: Column(
               children: [
-                const CompactHeader(title: 'Заявки'),
+                CompactHeader(
+                  title: 'Заявки',
+                  // фв-13: під час видачі лаборант сканує qr з пропуску користувача
+                  trailing: RoundIconButton(icon: 'qr-code', tooltip: 'Сканувати QR', onPressed: _scan),
+                ),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(AppSpacing.l, AppSpacing.s, AppSpacing.l, AppSpacing.m),
                   child: SegmentTabs(
@@ -138,7 +157,13 @@ class _RequestCard extends StatelessWidget {
                 ),
               ),
               if (e != null)
-                EquipmentIllustration(kind: e.illustration, background: e.background, size: 44, radius: 12),
+                EquipmentIllustration(
+                  kind: e.illustration,
+                  background: e.background,
+                  photoUrl: e.cover?.thumbUrl,
+                  size: 44,
+                  radius: 12,
+                ),
             ],
           ),
           const SizedBox(height: 14),

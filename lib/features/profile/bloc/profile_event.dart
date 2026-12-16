@@ -11,11 +11,21 @@ final class ProfileUserChanged extends ProfileEvent {
   final AppUser? user;
 }
 
+// збереження особистих даних; фото змінюється лише якщо його вибрали або прибрали
 final class ProfileSaveRequested extends ProfileEvent {
-  const ProfileSaveRequested({required this.fullName, required this.phone, required this.group, this.photoUrl});
+  const ProfileSaveRequested({
+    required this.fullName,
+    required this.phone,
+    required this.group,
+    this.newPhotoPath,
+    this.removePhoto = false,
+  });
 
   final String fullName;
   final String phone;
   final String group;
-  final String? photoUrl;
+
+  // нове фото з камери чи галереї (шлях на пристрої)
+  final String? newPhotoPath;
+  final bool removePhoto;
 }

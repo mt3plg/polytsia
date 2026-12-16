@@ -47,6 +47,8 @@ class Booking extends Equatable {
     this.remind = true,
     this.status = BookingStatus.pending,
     this.rejectReason,
+    this.issuedAt,
+    this.returnedAt,
   });
 
   final String id;
@@ -64,6 +66,10 @@ class Booking extends Equatable {
   final BookingStatus status;
   final String? rejectReason;
   final DateTime createdAt;
+
+  // фактичні видача і повернення, їх фіксує лаборант
+  final DateTime? issuedAt;
+  final DateTime? returnedAt;
 
   Duration get duration => end.difference(start);
 
@@ -88,6 +94,8 @@ class Booking extends Equatable {
     bool? remind,
     BookingStatus? status,
     String? Function()? rejectReason,
+    DateTime? Function()? issuedAt,
+    DateTime? Function()? returnedAt,
   }) => Booking(
     id: id,
     equipmentId: equipmentId,
@@ -102,6 +110,8 @@ class Booking extends Equatable {
     status: status ?? this.status,
     rejectReason: rejectReason != null ? rejectReason() : this.rejectReason,
     createdAt: createdAt,
+    issuedAt: issuedAt != null ? issuedAt() : this.issuedAt,
+    returnedAt: returnedAt != null ? returnedAt() : this.returnedAt,
   );
 
   @override
@@ -119,5 +129,7 @@ class Booking extends Equatable {
     status,
     rejectReason,
     createdAt,
+    issuedAt,
+    returnedAt,
   ];
 }

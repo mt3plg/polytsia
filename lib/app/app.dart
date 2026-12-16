@@ -1,15 +1,19 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../core/data/repositories/auth_repository.dart';
 import '../core/data/repositories/booking_repository.dart';
+import '../core/data/repositories/category_repository.dart';
 import '../core/data/repositories/equipment_repository.dart';
+import '../core/data/repositories/media_repository.dart';
 import '../core/data/repositories/notification_repository.dart';
 import '../core/data/repositories/profile_repository.dart';
 import '../core/data/storage/preferences_store.dart';
 import '../core/services/analytics_service.dart';
 import '../core/services/clock.dart';
+import '../core/services/code_scanner.dart';
 import '../core/services/crash_reporter.dart';
+import '../core/services/photo_source.dart';
 import '../core/theme/app_theme.dart';
 import '../core/widgets/notice.dart';
 import '../features/auth/bloc/auth_bloc.dart';
@@ -76,6 +80,9 @@ class _PolytsiaAppState extends State<PolytsiaApp> with WidgetsBindingObserver {
     context.read<BookingsBloc>().add(BookingsUserChanged(user));
     context.read<NotificationsBloc>().add(NotificationsUserChanged(user));
     context.read<FavoritesCubit>().userChanged(user?.uid);
+    // firestore обриває підписку, щойно користувач виходить (правила пускають лише після входу),
+    // тож після входу каталог підписується заново
+    if (user != null) context.read<CatalogBloc>().add(const CatalogSubscriptionRequested());
     // вийшли самі або firebase завершив сеанс — назад на вхід
     if (!state.isSignedIn) _navigatorKey.currentState?.pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
   }
@@ -104,9 +111,13 @@ class _PolytsiaAppState extends State<PolytsiaApp> with WidgetsBindingObserver {
       providers: [
         RepositoryProvider<AuthRepository>.value(value: deps.auth),
         RepositoryProvider<EquipmentRepository>.value(value: deps.equipment),
+        RepositoryProvider<CategoryRepository>.value(value: deps.categories),
         RepositoryProvider<BookingRepository>.value(value: deps.bookings),
         RepositoryProvider<NotificationRepository>.value(value: deps.notifications),
         RepositoryProvider<ProfileRepository>.value(value: deps.profiles),
+        RepositoryProvider<MediaRepository>.value(value: deps.media),
+        RepositoryProvider<PhotoSource>.value(value: deps.photoSource),
+        RepositoryProvider<CodeScanner>.value(value: deps.scanner),
         RepositoryProvider<PreferencesStore>.value(value: deps.preferences),
         RepositoryProvider<AnalyticsService>.value(value: deps.analytics),
         RepositoryProvider<CrashReporter>.value(value: deps.crashReporter),
@@ -116,14 +127,18 @@ class _PolytsiaAppState extends State<PolytsiaApp> with WidgetsBindingObserver {
         providers: [
           BlocProvider(create: (_) => AuthBloc(deps.auth)..add(const AuthSubscriptionRequested())),
           BlocProvider(
-            create: (_) =>
-                ProfileBloc(authRepository: deps.auth, profileRepository: deps.profiles, analytics: deps.analytics)
-                  ..add(ProfileUserChanged(user)),
+            create: (_) => ProfileBloc(
+              authRepository: deps.auth,
+              profileRepository: deps.profiles,
+              mediaRepository: deps.media,
+              analytics: deps.analytics,
+            )..add(ProfileUserChanged(user)),
           ),
           BlocProvider(
             create: (_) => CatalogBloc(
               equipmentRepository: deps.equipment,
               bookingRepository: deps.bookings,
+              categoryRepository: deps.categories,
               preferences: deps.preferences,
               clock: deps.clock,
             )..add(const CatalogSubscriptionRequested()),
@@ -138,7 +153,7 @@ class _PolytsiaAppState extends State<PolytsiaApp> with WidgetsBindingObserver {
           ),
           BlocProvider(
             create: (_) =>
-                NotificationsBloc(repository: deps.notifications, preferences: deps.preferences, clock: deps.clock)
+                NotificationsBloc(repository: deps.notifications, profiles: deps.profiles, clock: deps.clock)
                   ..add(NotificationsUserChanged(user)),
           ),
           BlocProvider(create: (_) => FavoritesCubit(deps.preferences)..userChanged(user?.uid)),

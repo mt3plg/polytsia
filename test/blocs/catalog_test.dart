@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:polytsia/core/data/demo_data.dart';
 import 'package:polytsia/core/data/models/models.dart';
 import 'package:polytsia/core/data/repositories/booking_repository.dart';
+import 'package:polytsia/core/data/repositories/category_repository.dart';
 import 'package:polytsia/core/data/repositories/equipment_repository.dart';
 import 'package:polytsia/core/data/storage/preferences_store.dart';
 import 'package:polytsia/core/services/clock.dart';
@@ -25,9 +26,13 @@ void main() {
     bookings = InMemoryBookingRepository(seed: DemoData.othersBookings(testNow));
   });
 
-  CatalogBloc build() =>
-      CatalogBloc(equipmentRepository: equipment, bookingRepository: bookings, preferences: store, clock: clock)
-        ..add(const CatalogSubscriptionRequested());
+  CatalogBloc build() => CatalogBloc(
+    equipmentRepository: equipment,
+    bookingRepository: bookings,
+    categoryRepository: InMemoryCategoryRepository(seed: DemoData.categories),
+    preferences: store,
+    clock: clock,
+  )..add(const CatalogSubscriptionRequested());
 
   Future<CatalogBloc> ready() async {
     final bloc = build();

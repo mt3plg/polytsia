@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../app/routes.dart';
@@ -111,7 +111,12 @@ class _AdminEquipmentScreenState extends State<AdminEquipmentScreen> {
                                 padding: const EdgeInsets.all(10),
                                 child: Row(
                                   children: [
-                                    EquipmentIllustration(kind: e.illustration, background: e.background, size: 52),
+                                    EquipmentIllustration(
+                                      kind: e.illustration,
+                                      background: e.background,
+                                      photoUrl: e.cover?.thumbUrl,
+                                      size: 52,
+                                    ),
                                     const SizedBox(width: 14),
                                     Expanded(
                                       child: Column(

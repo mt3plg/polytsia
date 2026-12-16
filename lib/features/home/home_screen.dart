@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../app/routes.dart';
@@ -6,6 +6,7 @@ import '../../core/data/models/models.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/scan_codes.dart';
 import '../../core/utils/dates.dart';
 import '../../core/widgets/app_button.dart';
 import '../../core/widgets/codes.dart';
@@ -117,7 +118,7 @@ class _ActiveBooking extends StatelessWidget {
                       ],
                     ),
                   ),
-                  EquipmentIllustration(kind: e.illustration, background: e.background),
+                  EquipmentIllustration(kind: e.illustration, background: e.background, photoUrl: e.cover?.thumbUrl),
                 ],
               ),
               bottom: Row(
@@ -150,7 +151,7 @@ class _ActiveBooking extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const QrCodeMark(),
+                  QrCodeMark(data: ScanCodes.booking(b.id)),
                 ],
               ),
             ),

@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/data/models/models.dart';
@@ -110,7 +110,13 @@ class _BookingForm extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      EquipmentIllustration(kind: e.illustration, background: e.background, size: 64, radius: 16),
+                      EquipmentIllustration(
+                        kind: e.illustration,
+                        background: e.background,
+                        photoUrl: e.cover?.thumbUrl,
+                        size: 64,
+                        radius: 16,
+                      ),
                       const SizedBox(width: 14),
                       Expanded(
                         child: Column(

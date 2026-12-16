@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../core/data/models/models.dart';
 import '../../../core/data/repositories/booking_repository.dart';
+import '../../../core/data/repositories/category_repository.dart';
 import '../../../core/data/repositories/equipment_repository.dart';
 import '../../../core/data/storage/preferences_store.dart';
 import '../../../core/services/clock.dart';
@@ -16,10 +17,12 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
   CatalogBloc({
     required EquipmentRepository equipmentRepository,
     required BookingRepository bookingRepository,
+    required CategoryRepository categoryRepository,
     required PreferencesStore preferences,
     Clock clock = const Clock(),
   }) : _equipment = equipmentRepository,
        _bookings = bookingRepository,
+       _categories = categoryRepository,
        _preferences = preferences,
        _clock = clock,
        super(CatalogState(now: clock.now(), sort: preferences.catalogSort, onlyAvailable: preferences.onlyAvailable)) {
@@ -35,6 +38,7 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
 
   final EquipmentRepository _equipment;
   final BookingRepository _bookings;
+  final CategoryRepository _categories;
   final PreferencesStore _preferences;
   final Clock _clock;
 
@@ -60,6 +64,13 @@ class CatalogBloc extends Bloc<CatalogEvent, CatalogState> {
       emit.onEach<List<Booking>>(
         _bookings.watchAll(),
         onData: (bookings) => emit(state.copyWith(bookings: bookings, now: _clock.now())),
+        // без бронювань каталог усе одно показуємо, просто всі речі виглядатимуть вільними
+        onError: (_, _) {},
+      ),
+      emit.onEach<List<Category>>(
+        _categories.watchAll(),
+        onData: (categories) => emit(state.copyWith(categoryList: categories)),
+        onError: (_, _) {},
       ),
     ]);
   }

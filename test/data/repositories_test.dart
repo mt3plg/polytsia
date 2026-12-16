@@ -215,7 +215,6 @@ void main() {
       expect(store.catalogSort, CatalogSort.name);
       expect(store.onlyAvailable, isFalse);
       expect(store.favorites('u'), isEmpty);
-      expect(store.pushEnabled('u'), isTrue);
       expect(store.remindByDefault('u'), isTrue);
     });
 
@@ -224,14 +223,12 @@ void main() {
       await store.setCatalogSort(CatalogSort.freeFirst);
       await store.setOnlyAvailable(true);
       await store.setFavorites('u', {'canon-r6', 'sony-a7'});
-      await store.setPushEnabled('u', false);
       await store.setRemindByDefault('u', false);
 
       expect(prefs.getString('auth.last_email'), 'a@example.com');
       expect(prefs.getString('catalog.sort'), 'freeFirst');
       expect(prefs.getBool('catalog.only_available'), isTrue);
       expect(prefs.getStringList('favorites.u'), unorderedEquals(['canon-r6', 'sony-a7']));
-      expect(prefs.getBool('notifications.push.u'), isFalse);
       expect(prefs.getBool('bookings.remind.u'), isFalse);
 
       final reopened = PreferencesStore(prefs);
@@ -247,10 +244,8 @@ void main() {
 
     test('forget прибирає дані користувача', () async {
       await store.setFavorites('u', {'x'});
-      await store.setPushEnabled('u', false);
       await store.forget('u');
       expect(store.favorites('u'), isEmpty);
-      expect(store.pushEnabled('u'), isTrue);
     });
   });
 }

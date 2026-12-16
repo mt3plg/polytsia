@@ -2,7 +2,7 @@ import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'app/app.dart';
@@ -24,18 +24,17 @@ Future<void> main() async {
     return true;
   };
 
-  // локальне сховище: профіль, обране, налаштування каталогу й сповіщень
+  // налаштування цього пристрою: каталог, обране, остання пошта
   final prefs = await SharedPreferences.getInstance();
 
   runApp(
     PolytsiaApp(
-      deps: AppDependencies.demo(
+      // дані — у cloud firestore (офлайн-кеш увімкнений за замовчуванням), фото — у firebase storage
+      deps: AppDependencies.firebase(
         auth: FirebaseAuthRepository(),
         prefs: prefs,
         analytics: AnalyticsService(FirebaseAnalytics.instance),
         crashReporter: CrashReporter(FirebaseCrashlytics.instance),
-        // невелика затримка, як у справжнього сервера: видно стани завантаження
-        latency: const Duration(milliseconds: 300),
       ),
     ),
   );

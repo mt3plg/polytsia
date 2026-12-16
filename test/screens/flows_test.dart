@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:polytsia/core/widgets/brand_switch.dart';
@@ -6,6 +7,7 @@ import 'package:polytsia/features/notifications/bloc/notifications_bloc.dart';
 import 'package:polytsia/features/notifications/notifications_screen.dart';
 import 'package:polytsia/core/data/models/models.dart';
 import 'package:polytsia/core/data/repositories/booking_repository.dart';
+import 'package:polytsia/core/utils/scan_codes.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../helpers.dart';
@@ -203,7 +205,8 @@ void main() {
 
     await _tapVisible(tester, find.byType(BrandSwitch));
     final prefs = await SharedPreferences.getInstance();
-    expect(prefs.getBool('notifications.push.${testUser.uid}'), isFalse);
+    // налаштування зберігається в профілі користувача
+    expect(prefs.getString('profile.${testUser.uid}'), contains('"pushEnabled":false'));
     expect(find.textContaining('Push вимкнено'), findsOneWidget);
   });
 
@@ -319,5 +322,39 @@ void main() {
       await tester.pumpAndSettle();
       expect(repo.snapshot.where((b) => b.status == BookingStatus.issued).length, greaterThan(2));
     });
+
+    testWidgets('видача за QR: код з пропуску переводить підтверджене бронювання у «Видано»', (tester) async {
+      final app = await pumpTestApp(tester, signedIn: testUser, prefs: adminPrefs(testUser.uid));
+      final repo = app.deps.bookings as InMemoryBookingRepository;
+      await _tab(tester, 'Профіль');
+      await _tapVisible(tester, find.text('Заявки'));
+      await tester.tap(find.byTooltip('Сканувати QR'));
+      await tester.pumpAndSettle();
+      expect(find.text('Видача за QR-кодом'), findsOneWidget);
+      // у тестах камери немає — код вводимо вручну, як з пошкодженого пропуску
+      await tester.tap(find.text('Ввести вручну'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(CupertinoTextField), ScanCodes.bookingShort('o1'));
+      await tester.tap(find.text('Готово'));
+      await tester.pumpAndSettle();
+      expect(repo.snapshot.firstWhere((b) => b.id == 'o1').status, BookingStatus.issued);
+      expect(find.textContaining('Видано: Epson'), findsOneWidget);
+    });
+  });
+
+  testWidgets('каталог: інвентарний номер з бірки відкриває картку', (tester) async {
+    await pumpTestApp(tester, signedIn: testUser);
+    await _tab(tester, 'Каталог');
+    await tester.tap(find.byTooltip('Сканувати бірку'));
+    await tester.pumpAndSettle();
+    expect(find.text('Інвентарна бірка'), findsOneWidget);
+    await tester.tap(find.text('Ввести вручну'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(CupertinoTextField), ' фт-0142 ');
+    await tester.tap(find.text('Готово'));
+    await tester.pumpAndSettle();
+    expect(find.text('Canon EOS R6'), findsWidgets);
+    expect(find.text('Забронювати'), findsOneWidget);
+    expect(find.textContaining('Відповідальна особа'), findsOneWidget);
   });
 }

@@ -33,6 +33,20 @@
   а також телефон, група і роль користувача (`lib/core/data/storage`, `LocalProfileRepository`);
 - списки на `ListView`, `GridView` і `CustomScrollView` зі слівер-віджетами, пошук, фільтри, сортування.
 
+**ЛР6** — хмарні дані:
+
+- Cloud Firestore: колекції `users`, `categories`, `equipment`, `bookings`, `notifications`
+  (поля — як в об’єктах даних ЛР2); репозиторії `lib/core/data/repositories/firestore`;
+  бронювання створюється транзакцією, яка блокує документ обладнання (`bookingRev`) і не пропускає
+  перетинів; офлайн-кеш Firestore увімкнений;
+- правила доступу `firestore.rules` і `storage.rules` (роль з `users/{uid}`, каталог і заявки — лише лаборант);
+- Firebase Storage: фото профілю й обладнання з камери або галереї (`image_picker`), стиснення до
+  1600 px і мініатюра 400 px (`image`), посилання зберігаються в документі, мініатюри кешуються
+  (`cached_network_image`); `MediaRepository`;
+- створення і редагування через BLoC: `EquipmentFormBloc`, `ProfileBloc`, `RegisterBloc`, `RequestsBloc`;
+- сканування (`mobile_scanner`): штрихкод інвентарної бірки в каталозі, QR-код бронювання під час видачі;
+- `shared_preferences` лишився для налаштувань цього пристрою (сортування, обране, остання пошта).
+
 Роль «Лаборант» обирається під час реєстрації й відкриває розділ «Адміністрування» в профілі.
 
 ## Структура
@@ -47,10 +61,10 @@ lib/
 │   ├── widgets/              повторно використовувані віджети
 │   ├── data/
 │   │   ├── models/           моделі (Equatable)
-│   │   ├── repositories/     інтерфейси і реалізації: auth, обладнання, бронювання, сповіщення, профіль
+│   │   ├── repositories/     інтерфейси, реалізації в пам’яті (тести) і firestore/ (Cloud Firestore)
 │   │   ├── storage/          SharedPreferences
-│   │   └── demo_data.dart    демо-дані для репозиторіїв у пам’яті
-│   ├── services/             Analytics, Crashlytics, годинник
+│   │   └── demo_data.dart    стартові дані (seed для Firestore і тести)
+│   ├── services/             Analytics, Crashlytics, годинник, обробка фото, камера і сканер
 │   ├── utils/                дати українською
 │   └── forms/                валідатори полів
 └── features/                 кожна функція: екрани + bloc/
@@ -60,7 +74,8 @@ lib/
     ├── catalog/              каталог, фільтри, картка обладнання, обране
     ├── bookings/             бронювання: аркуш, вкладки, перегляд
     ├── notifications/        сповіщення
-    ├── profile/              профіль, особисті дані, зміна пароля
+    ├── profile/              профіль, особисті дані, зміна пароля, вибір фото
+    ├── scanner/              сканування штрихкодів і QR
     └── admin/                обладнання і заявки для лаборанта
 ```
 
@@ -84,9 +99,12 @@ flutter test
 flutter analyze
 ```
 
-Наскрізні тести зі справжнім Firebase (на початку видаляють тестовий акаунт з минулого запуску):
+Наскрізні тести зі справжнім Firebase. `seed_firestore_test` заповнює Firestore стартовими даними
+від імені тестових акаунтів (`integration_test/test_accounts.dart`), повторний запуск нічого не дублює:
 
 ```bash
+flutter test integration_test/seed_firestore_test.dart -d "iPhone 17"
+flutter test integration_test/lab6_flow_test.dart -d "iPhone 17"
 flutter test integration_test/auth_flow_test.dart -d "iPhone 17"
 flutter test integration_test/lab5_flow_test.dart -d "iPhone 17"
 ```
@@ -94,7 +112,10 @@ flutter test integration_test/lab5_flow_test.dart -d "iPhone 17"
 ## Firebase
 
 Проєкт `polytsia-lpnu`, налаштовано командою `flutterfire configure --platforms=ios`.
-Спосіб входу описано у `firebase.json` і застосовується командою `firebase deploy --only auth`.
+Спосіб входу, правила Firestore і Storage описано у `firebase.json` і застосовуються командою
+`firebase deploy --only auth,firestore,storage`.
+Firebase Storage працює на плані Blaze. Правила Storage читають роль з Firestore, тому сервісу Storage
+один раз видається доступ до Firestore (вікно «Grant access» під час публікації правил у консолі).
 `lib/firebase_options.dart` і `ios/Runner/GoogleService-Info.plist` містять лише публічні
 ідентифікатори клієнта.
 

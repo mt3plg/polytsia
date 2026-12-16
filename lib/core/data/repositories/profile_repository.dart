@@ -5,7 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/models.dart';
 
-// телефон, група і роль. firebase auth їх не зберігає
+// профіль користувача (документ users/{uid}): телефон, група, роль, фото, налаштування сповіщень
 abstract interface class ProfileRepository {
   // поточний профіль і всі наступні зміни
   Stream<UserProfile> watch(String uid);
@@ -13,9 +13,11 @@ abstract interface class ProfileRepository {
   Future<UserProfile> load(String uid);
 
   Future<void> save(String uid, UserProfile profile);
+
+  Future<void> delete(String uid);
 }
 
-// профіль на пристрої: один json-рядок під ключем profile.<uid>
+// профіль на пристрої (лр5): один json-рядок під ключем profile.<uid>. лишився для тестів і роботи без мережі
 class LocalProfileRepository implements ProfileRepository {
   LocalProfileRepository(this._prefs);
 
@@ -41,6 +43,9 @@ class LocalProfileRepository implements ProfileRepository {
     await _prefs.setString(_key(uid), jsonEncode(profile.toJson()));
     _changes.add((uid, profile));
   }
+
+  @override
+  Future<void> delete(String uid) => _prefs.remove(_key(uid));
 
   @override
   Stream<UserProfile> watch(String uid) {

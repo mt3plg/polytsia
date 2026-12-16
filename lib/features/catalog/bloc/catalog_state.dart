@@ -8,6 +8,7 @@ class CatalogState extends Equatable {
     this.status = CatalogStatus.loading,
     this.equipment = const [],
     this.bookings = const [],
+    this.categoryList = const [],
     this.query = '',
     this.category,
     this.sort = CatalogSort.name,
@@ -20,6 +21,9 @@ class CatalogState extends Equatable {
   // увесь каталог, включно зі списаним (його бачить лише лаборант)
   final List<Equipment> equipment;
   final List<Booking> bookings;
+
+  // колекція categories, уже за порядком відображення
+  final List<Category> categoryList;
   final DateTime now;
   final String query;
   final String? category;
@@ -30,9 +34,21 @@ class CatalogState extends Equatable {
   // те, що бачить звичайний користувач
   List<Equipment> get listed => equipment.where((e) => e.state != EquipmentState.decommissioned).toList();
 
-  List<String> get categories => {for (final e in equipment) e.category}.toList();
+  // назви категорій у порядку з колекції categories; категорії, яких там ще немає, — у кінці
+  List<String> get categories => _ordered(equipment);
 
-  List<String> get listedCategories => {for (final e in listed) e.category}.toList();
+  List<String> get listedCategories => _ordered(listed);
+
+  List<String> _ordered(List<Equipment> items) {
+    final used = {for (final e in items) e.category};
+    return [
+      for (final c in categoryList)
+        if (used.remove(c.name)) c.name,
+      ...used,
+    ];
+  }
+
+  Category? categoryNamed(String name) => categoryList.where((c) => c.name == name).firstOrNull;
 
   Equipment? byId(String id) => equipment.where((e) => e.id == id).firstOrNull;
 
@@ -80,6 +96,7 @@ class CatalogState extends Equatable {
     CatalogStatus? status,
     List<Equipment>? equipment,
     List<Booking>? bookings,
+    List<Category>? categoryList,
     DateTime? now,
     String? query,
     String? Function()? category,
@@ -90,6 +107,7 @@ class CatalogState extends Equatable {
     status: status ?? this.status,
     equipment: equipment ?? this.equipment,
     bookings: bookings ?? this.bookings,
+    categoryList: categoryList ?? this.categoryList,
     now: now ?? this.now,
     query: query ?? this.query,
     category: category != null ? category() : this.category,
@@ -99,5 +117,16 @@ class CatalogState extends Equatable {
   );
 
   @override
-  List<Object?> get props => [status, equipment, bookings, now, query, category, sort, onlyAvailable, onlyFavorites];
+  List<Object?> get props => [
+    status,
+    equipment,
+    bookings,
+    categoryList,
+    now,
+    query,
+    category,
+    sort,
+    onlyAvailable,
+    onlyFavorites,
+  ];
 }

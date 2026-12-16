@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/data/models/models.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/utils/scan_codes.dart';
 import '../../core/utils/dates.dart';
 import '../../core/widgets/codes.dart';
 import '../../core/widgets/equipment_illustration.dart';
@@ -21,7 +22,13 @@ Future<void> confirmCancelBooking(BuildContext context, Booking b, Equipment e) 
         '${e.name} · ${Dates.weekdayDayMonth(b.start)}, ${Dates.time(b.start)}–${Dates.time(b.end)}.\n'
         '${e.category} стане доступним іншим.',
     confirm: 'Скасувати бронювання',
-    leading: EquipmentIllustration(kind: e.illustration, background: e.background, size: 56, radius: 14),
+    leading: EquipmentIllustration(
+      kind: e.illustration,
+      background: e.background,
+      photoUrl: e.cover?.thumbUrl,
+      size: 56,
+      radius: 14,
+    ),
   );
   if (ok && context.mounted) context.read<BookingsBloc>().add(BookingCancelRequested(b.id));
 }
@@ -49,7 +56,10 @@ Future<void> showBookingQr(BuildContext context, Booking b, Equipment e, DateTim
             style: AppTextStyles.mono(size: 13, color: AppColors.onInkMuted),
           ),
           const SizedBox(height: 20),
-          Semantics(label: 'QR-код бронювання', child: const QrCodeMark(size: 220)),
+          Semantics(
+            label: 'QR-код бронювання',
+            child: QrCodeMark(size: 220, data: ScanCodes.booking(b.id)),
+          ),
           const SizedBox(height: 14),
           Text(
             bookingCode(b),
@@ -71,7 +81,4 @@ Future<void> showBookingQr(BuildContext context, Booking b, Equipment e, DateTim
 );
 
 // короткий код бронювання для звірки вручну
-String bookingCode(Booking b) {
-  final h = b.id.hashCode.abs().toRadixString(36).toUpperCase().padLeft(6, '0');
-  return 'BK-${h.substring(h.length - 6)}';
-}
+String bookingCode(Booking b) => ScanCodes.bookingShort(b.id);

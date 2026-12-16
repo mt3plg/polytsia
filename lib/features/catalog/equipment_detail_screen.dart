@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -10,6 +10,7 @@ import '../../core/theme/app_spacing.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/dates.dart';
 import '../../core/widgets/app_button.dart';
+import '../../core/widgets/app_photo.dart';
 import '../../core/widgets/coming_soon.dart';
 import '../../core/widgets/inventory_tag.dart';
 import '../../core/widgets/labels.dart';
@@ -88,6 +89,11 @@ class EquipmentDetailScreen extends StatelessWidget {
                         ],
                         const SizedBox(height: 18),
                         _Facts(equipment: e),
+                        // фв-6: хто видає річ і відповідає за неї
+                        if (e.responsible.isNotEmpty) ...[
+                          const SizedBox(height: 10),
+                          Text('Відповідальна особа: ${e.responsible}', style: AppTextStyles.small),
+                        ],
                         if (e.kit.isNotEmpty) ...[
                           const SizedBox(height: 22),
                           const MonoLabel('У комплекті', size: 12),
@@ -180,26 +186,32 @@ class _GalleryState extends State<_Gallery> {
   @override
   Widget build(BuildContext context) {
     final e = widget.equipment;
-    final photos = e.gallery;
-    final page = _page.clamp(0, photos.length - 1);
+    // без фото — одна сторінка з ілюстрацією на кольоровому тлі, як у каталозі
+    final photos = e.photos;
+    final pages = photos.isEmpty ? 1 : photos.length;
+    final page = _page.clamp(0, pages - 1);
+    final illustration = Padding(
+      padding: const EdgeInsets.fromLTRB(70, 110, 70, 80),
+      child: SvgPicture.asset('assets/illustrations/${e.illustration}.svg'),
+    );
     final isAdmin = context.select((ProfileBloc b) => b.state.isAdmin);
     final favorite = context.select((FavoritesCubit c) => c.state.contains(e.id));
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
       height: 400,
-      color: photos[page],
+      color: e.background,
       child: Stack(
         children: [
           PageView.builder(
-            itemCount: photos.length,
+            itemCount: pages,
             onPageChanged: (i) => setState(() => _page = i),
-            itemBuilder: (_, i) => Padding(
-              padding: const EdgeInsets.fromLTRB(70, 110, 70, 80),
-              child: Semantics(
-                label: 'Фото ${i + 1} з ${photos.length}',
-                image: true,
-                child: SvgPicture.asset('assets/illustrations/${e.illustration}.svg'),
-              ),
+            itemBuilder: (_, i) => Semantics(
+              label: 'Фото ${i + 1} з $pages',
+              image: true,
+              // повне фото з firebase storage, кешується на пристрої після першого перегляду
+              child: photos.isEmpty
+                  ? illustration
+                  : AppPhoto(photos[i].url, placeholder: illustration, cacheWidth: 1200),
             ),
           ),
           SafeArea(
@@ -222,7 +234,7 @@ class _GalleryState extends State<_Gallery> {
               ),
             ),
           ),
-          if (photos.length > 1)
+          if (pages > 1)
             Positioned(
               left: 0,
               right: 0,
@@ -230,7 +242,7 @@ class _GalleryState extends State<_Gallery> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  for (var i = 0; i < photos.length; i++)
+                  for (var i = 0; i < pages; i++)
                     AnimatedContainer(
                       duration: const Duration(milliseconds: 200),
                       margin: const EdgeInsets.symmetric(horizontal: 3),
@@ -254,7 +266,7 @@ class _GalleryState extends State<_Gallery> {
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Text(
-                '${page + 1} / ${photos.length}',
+                '${page + 1} / $pages',
                 style: AppTextStyles.mono(size: 13, color: Colors.white, weight: FontWeight.w700),
               ),
             ),

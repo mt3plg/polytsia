@@ -1,5 +1,5 @@
-import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
+import 'package:cupertino_ui/cupertino_ui.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../app/routes.dart';
@@ -187,7 +187,12 @@ class BookingPass extends StatelessWidget {
           dark: dark,
           top: Row(
             children: [
-              EquipmentIllustration(kind: equipment.illustration, background: equipment.background, size: 52),
+              EquipmentIllustration(
+                kind: equipment.illustration,
+                background: equipment.background,
+                photoUrl: equipment.cover?.thumbUrl,
+                size: 52,
+              ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(

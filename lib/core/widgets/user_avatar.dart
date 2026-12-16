@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_colors.dart';
+import 'app_photo.dart';
 
-// фото за посиланням, а поки вантажиться або нема фото — ініціали
+// фото профілю (зі сховища або щойно вибране), а поки вантажиться або нема фото — ініціали
 class UserAvatar extends StatelessWidget {
   const UserAvatar({super.key, required this.initials, this.photoUrl, this.size = 56});
 
@@ -24,14 +25,7 @@ class UserAvatar extends StatelessWidget {
       // без ініціалів (сітка аватарок) — нейтральне тло, щоб не виглядало як помилка
       decoration: BoxDecoration(color: initials.isEmpty ? AppColors.line : AppColors.accent, shape: BoxShape.circle),
       clipBehavior: Clip.antiAlias,
-      child: photoUrl == null
-          ? fallback
-          : Image.network(
-              photoUrl!,
-              fit: BoxFit.cover,
-              loadingBuilder: (_, child, progress) => progress == null ? child : fallback,
-              errorBuilder: (_, _, _) => fallback,
-            ),
+      child: photoUrl == null ? fallback : AppPhoto(photoUrl!, placeholder: fallback, cacheWidth: (size * 3).round()),
     );
   }
 }

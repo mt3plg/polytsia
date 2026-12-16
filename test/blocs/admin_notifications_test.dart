@@ -3,11 +3,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:polytsia/core/data/demo_data.dart';
 import 'package:polytsia/core/data/models/models.dart';
 import 'package:polytsia/core/data/repositories/booking_repository.dart';
+import 'package:polytsia/core/data/repositories/category_repository.dart';
+import 'package:polytsia/core/data/repositories/data_failure.dart';
 import 'package:polytsia/core/data/repositories/equipment_repository.dart';
+import 'package:polytsia/core/data/repositories/media_repository.dart';
 import 'package:polytsia/core/data/repositories/notification_repository.dart';
-import 'package:polytsia/core/data/storage/preferences_store.dart';
+import 'package:polytsia/core/data/repositories/profile_repository.dart';
 import 'package:polytsia/core/services/clock.dart';
-import 'package:polytsia/features/admin/bloc/equipment_form_cubit.dart';
+import 'package:polytsia/core/utils/scan_codes.dart';
+import 'package:polytsia/features/admin/bloc/equipment_form_bloc.dart';
 import 'package:polytsia/features/admin/bloc/requests_bloc.dart';
 import 'package:polytsia/features/notifications/bloc/notifications_bloc.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -22,11 +26,15 @@ void main() {
   late InMemoryBookingRepository bookings;
   late InMemoryEquipmentRepository equipment;
   late InMemoryNotificationRepository notifications;
-  late PreferencesStore store;
+  late InMemoryCategoryRepository categories;
+  late InMemoryMediaRepository media;
+  late LocalProfileRepository profiles;
 
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    store = PreferencesStore(await SharedPreferences.getInstance());
+    profiles = LocalProfileRepository(await SharedPreferences.getInstance());
+    categories = InMemoryCategoryRepository(seed: DemoData.categories);
+    media = InMemoryMediaRepository();
     equipment = InMemoryEquipmentRepository(seed: DemoData.equipment(now));
     bookings = InMemoryBookingRepository(seed: DemoData.othersBookings(now));
     notifications = InMemoryNotificationRepository(demoFor: (u) => DemoData.notificationsFor(u, now));
@@ -57,6 +65,24 @@ void main() {
       expect(bloc.state.pending.map((b) => b.id), ['o4', 'o6', 'o7']);
       expect(bloc.state.confirmed.map((b) => b.id), containsAll(['o1', 'o2', 'o3', 'o5']));
       expect(bloc.state.issued.map((b) => b.id), ['o8']);
+      await bloc.close();
+    });
+
+    test('скан QR: видає підтверджене, пояснює, чому не можна інше', () async {
+      final bloc = await ready();
+      Future<RequestsNotice> scan(String raw) async {
+        final seq = bloc.state.notice?.seq ?? 0;
+        bloc.add(RequestScanned(raw));
+        final s = await bloc.stream.firstWhere((s) => (s.notice?.seq ?? 0) > seq);
+        await pumpEventQueue();
+        return s.notice!;
+      }
+
+      expect((await scan(ScanCodes.booking('o1'))).text, startsWith('Видано'));
+      expect(bloc.state.byId('o1')!.status, BookingStatus.issued);
+      expect((await scan(ScanCodes.booking('o1'))).text, startsWith('Уже видано'));
+      expect((await scan(ScanCodes.bookingShort('o4'))).text, 'Заявку ще не підтверджено');
+      expect((await scan('щось інше')).error, isTrue);
       await bloc.close();
     });
 
@@ -132,97 +158,163 @@ void main() {
     });
   });
 
-  group('EquipmentFormCubit', () {
-    EquipmentFormCubit form({Equipment? initial}) =>
-        EquipmentFormCubit(equipmentRepository: equipment, bookingRepository: bookings, initial: initial, clock: clock);
+  group('EquipmentFormBloc', () {
+    EquipmentFormBloc form({Equipment? initial}) => EquipmentFormBloc(
+      equipmentRepository: equipment,
+      bookingRepository: bookings,
+      mediaRepository: media,
+      categoryRepository: categories,
+      responsible: DemoData.labAssistant,
+      knownCategories: {for (final c in DemoData.categories) c.name},
+      initial: initial,
+      clock: clock,
+    );
     Equipment byId(String id) => DemoData.equipment(now).firstWhere((e) => e.id == id);
+    Future<void> settle(EquipmentFormBloc bloc) => pumpEventQueue();
+    Future<Equipment?> stored(String id) async =>
+        (await equipment.watchAll().first).where((e) => e.id == id).firstOrNull;
 
-    test('створення нової речі', () async {
-      final cubit = form();
-      expect(cubit.state.isNew, isTrue);
-      cubit
-        ..setName('  DJI Mini 4 Pro ')
-        ..setCategory('Дрон', illustration: 'camera')
-        ..setCode('др-0001')
-        ..setRoom('ауд. 214')
-        ..setKit('Пульт, 3 акумулятори, , Кейс')
-        ..addPhoto()
-        ..addPhoto()
-        ..changeMaxDays(1);
-      expect(cubit.state.dirty, isTrue);
-      expect(cubit.state.draft.code, 'ДР-0001');
-      expect(cubit.state.draft.kit, ['Пульт', '3 акумулятори', 'Кейс']);
-      // у заготовці вже є одна обкладинка
-      expect(cubit.state.draft.photos, hasLength(3));
-      await cubit.save();
-      expect(cubit.state.status, EquipmentFormStatus.saved);
-      expect(cubit.state.dirty, isFalse);
+    test('створення нової речі: фото завантажуються у equipment/{id}, нова категорія — у categories', () async {
+      final bloc = form();
+      expect(bloc.state.isNew, isTrue);
+      bloc
+        ..add(const EquipmentNameChanged('  DJI Mini 4 Pro '))
+        ..add(const EquipmentCategoryChanged('Дрон', illustration: 'camera'))
+        ..add(const EquipmentCodeChanged('др-0001'))
+        ..add(const EquipmentRoomChanged('ауд. 214'))
+        ..add(const EquipmentKitChanged('Пульт, 3 акумулятори, , Кейс'))
+        ..add(const EquipmentPhotoAdded('/tmp/a.jpg'))
+        ..add(const EquipmentPhotoAdded('/tmp/b.jpg'))
+        ..add(const EquipmentMaxDaysStepped(1));
+      await settle(bloc);
+      expect(bloc.state.dirty, isTrue);
+      expect(bloc.state.draft.code, 'ДР-0001');
+      expect(bloc.state.draft.kit, ['Пульт', '3 акумулятори', 'Кейс']);
+      expect(bloc.state.photos.every((p) => p.isLocal), isTrue);
+      expect(media.uploaded, isEmpty, reason: 'до збереження у сховище нічого не йде');
+
+      bloc.add(const EquipmentSaveRequested());
+      await bloc.stream.firstWhere((s) => s.status == EquipmentFormStatus.saved);
+      expect(bloc.state.dirty, isFalse);
       final saved = (await equipment.watchAll().first).firstWhere((e) => e.code == 'ДР-0001');
       expect(saved.name, 'DJI Mini 4 Pro');
       expect(saved.category, 'Дрон');
-      expect(saved.id, isNotEmpty);
-      await cubit.close();
+      expect(saved.responsible, DemoData.labAssistant);
+      expect(saved.photos, hasLength(2));
+      expect(saved.photos.every((p) => p.path.startsWith('equipment/${saved.id}/')), isTrue);
+      expect(saved.cover!.url, '/tmp/a.jpg');
+      final cats = await categories.watchAll().first;
+      expect(cats.last.name, 'Дрон');
+      expect(cats.last.order, DemoData.categories.length + 1);
+      await bloc.close();
     });
 
     test('порожня форма не зберігається', () async {
-      final cubit = form();
-      await cubit.save();
-      expect(cubit.state.status, EquipmentFormStatus.editing);
-      expect(cubit.state.error, 'Вкажіть назву');
-      await cubit.close();
+      final bloc = form()..add(const EquipmentSaveRequested());
+      await settle(bloc);
+      expect(bloc.state.status, EquipmentFormStatus.editing);
+      expect(bloc.state.error, 'Вкажіть назву');
+      await bloc.close();
     });
 
-    test('зайнятий інвентарний номер → помилка від репозиторію', () async {
-      final cubit = form()
-        ..setName('Ще одна камера')
-        ..setCategory('Фотокамера')
-        ..setCode(byId('sony-a7').code)
-        ..setRoom('ауд. 214');
-      await cubit.save();
-      expect(cubit.state.status, EquipmentFormStatus.editing);
-      expect(cubit.state.error, contains('уже використовується'));
-      await cubit.close();
+    test('зайнятий інвентарний номер → помилка, завантажені фото прибираються', () async {
+      final bloc = form()
+        ..add(const EquipmentNameChanged('Ще одна камера'))
+        ..add(const EquipmentCategoryChanged('Фотокамера'))
+        ..add(EquipmentCodeChanged(byId('sony-a7').code))
+        ..add(const EquipmentRoomChanged('ауд. 214'))
+        ..add(const EquipmentPhotoAdded('/tmp/c.jpg'))
+        ..add(const EquipmentSaveRequested());
+      await settle(bloc);
+      expect(bloc.state.status, EquipmentFormStatus.editing);
+      expect(bloc.state.error, contains('уже використовується'));
+      expect(media.deleted, media.uploaded);
+      await bloc.close();
+    });
+
+    test('помилка сховища не створює запис', () async {
+      media.failWith = const DataFailure('Немає з’єднання з сервером.');
+      final before = (await equipment.watchAll().first).length;
+      final bloc = form()
+        ..add(const EquipmentNameChanged('Камера'))
+        ..add(const EquipmentCategoryChanged('Фотокамера'))
+        ..add(const EquipmentCodeChanged('ФТ-0999'))
+        ..add(const EquipmentRoomChanged('ауд. 214'))
+        ..add(const EquipmentPhotoAdded('/tmp/d.jpg'))
+        ..add(const EquipmentSaveRequested());
+      await settle(bloc);
+      expect(bloc.state.error, 'Немає з’єднання з сервером.');
+      expect(await equipment.watchAll().first, hasLength(before));
+      await bloc.close();
     });
 
     test('редагування: стан «сервіс» з датою, ліміт 1–14, фото до 5', () async {
-      final cubit = form(initial: byId('dell-xps'));
-      expect(cubit.state.isNew, isFalse);
-      cubit.setState(EquipmentState.service);
-      expect(cubit.state.draft.serviceUntil, at(7, 0));
-      cubit.setServiceUntil(at(3, 0));
+      final bloc = form(initial: byId('dell-xps'));
+      expect(bloc.state.isNew, isFalse);
+      bloc.add(const EquipmentStateChanged(EquipmentState.service));
+      await settle(bloc);
+      expect(bloc.state.draft.serviceUntil, at(7, 0));
+      bloc.add(EquipmentServiceUntilChanged(at(3, 0)));
       for (var i = 0; i < 20; i++) {
-        cubit.changeMaxDays(1);
+        bloc.add(const EquipmentMaxDaysStepped(1));
       }
-      expect(cubit.state.draft.maxDays, 14);
+      await settle(bloc);
+      expect(bloc.state.draft.maxDays, 14);
       for (var i = 0; i < 20; i++) {
-        cubit.changeMaxDays(-1);
+        bloc.add(const EquipmentMaxDaysStepped(-1));
       }
-      expect(cubit.state.draft.maxDays, 1);
       for (var i = 0; i < 10; i++) {
-        cubit.addPhoto();
+        bloc.add(EquipmentPhotoAdded('/tmp/$i.jpg'));
       }
-      expect(cubit.state.draft.photos, hasLength(Equipment.maxPhotos));
-      cubit.removePhoto(0);
-      expect(cubit.state.draft.background, cubit.state.draft.photos.first);
-      await cubit.save();
-      final saved = (await equipment.watchAll().first).firstWhere((e) => e.id == 'dell-xps');
+      await settle(bloc);
+      expect(bloc.state.draft.maxDays, 1);
+      expect(bloc.state.photos, hasLength(Equipment.maxPhotos));
+      expect(bloc.state.canAddPhoto, isFalse);
+      bloc
+        ..add(const EquipmentPhotoRemoved(0))
+        ..add(const EquipmentSaveRequested());
+      await bloc.stream.firstWhere((s) => s.status == EquipmentFormStatus.saved);
+      final saved = (await stored('dell-xps'))!;
       expect(saved.state, EquipmentState.service);
       expect(saved.serviceUntil, at(3, 0));
       expect(saved.maxDays, 1);
+      expect(saved.photos, hasLength(Equipment.maxPhotos - 1));
+      expect(saved.cover!.url, '/tmp/1.jpg');
 
       // повернення в «доступно» прибирає дату сервісу
-      cubit.setState(EquipmentState.available);
-      expect(cubit.state.draft.serviceUntil, isNull);
-      await cubit.close();
+      bloc.add(const EquipmentStateChanged(EquipmentState.available));
+      await settle(bloc);
+      expect(bloc.state.draft.serviceUntil, isNull);
+      await bloc.close();
+    });
+
+    test('прибране збережене фото видаляється зі сховища лише після збереження', () async {
+      const old = MediaFile(
+        path: 'equipment/dell-xps/1.jpg',
+        url: 'https://x/1.jpg',
+        thumbPath: 'equipment/dell-xps/1_thumb.jpg',
+        thumbUrl: 'https://x/1_thumb.jpg',
+        size: 10,
+      );
+      final bloc = form(initial: byId('dell-xps').copyWith(photos: const [old]));
+      bloc.add(const EquipmentPhotoRemoved(0));
+      await settle(bloc);
+      expect(bloc.state.removed, [old]);
+      expect(media.deleted, isEmpty);
+      bloc.add(const EquipmentSaveRequested());
+      await bloc.stream.firstWhere((s) => s.status == EquipmentFormStatus.saved);
+      expect(media.deleted, [old]);
+      expect((await stored('dell-xps'))!.photos, isEmpty);
+      await bloc.close();
     });
 
     test('видалити річ з відкритими бронюваннями не можна', () async {
-      final cubit = form(initial: byId('quest-3'));
-      await cubit.delete();
-      expect(cubit.state.status, EquipmentFormStatus.editing);
-      expect(cubit.state.error, contains('(2)'));
+      final bloc = form(initial: byId('quest-3'))..add(const EquipmentDeleteRequested());
+      await settle(bloc);
+      expect(bloc.state.status, EquipmentFormStatus.editing);
+      expect(bloc.state.error, contains('(2)'));
       expect((await equipment.watchAll().first).any((e) => e.id == 'quest-3'), isTrue);
-      await cubit.close();
+      await bloc.close();
     });
 
     test('прострочене видане теж блокує видалення', () async {
@@ -239,27 +331,36 @@ void main() {
           createdAt: now,
         ),
       );
-      final cubit = form(initial: byId('dell-xps'));
-      await cubit.delete();
-      expect(cubit.state.status, EquipmentFormStatus.editing);
-      await cubit.close();
+      final bloc = form(initial: byId('dell-xps'))..add(const EquipmentDeleteRequested());
+      await settle(bloc);
+      expect(bloc.state.status, EquipmentFormStatus.editing);
+      await bloc.close();
     });
 
-    blocTest<EquipmentFormCubit, EquipmentFormState>(
-      'вільну річ видаляє',
-      build: () => form(initial: byId('dell-xps')),
-      act: (cubit) => cubit.delete(),
+    blocTest<EquipmentFormBloc, EquipmentFormState>(
+      'вільну річ видаляє разом з фото',
+      build: () => form(
+        initial: byId('dell-xps').copyWith(
+          photos: const [
+            MediaFile(path: 'equipment/dell-xps/1.jpg', url: 'u', thumbPath: 't', thumbUrl: 'tu', size: 1),
+          ],
+        ),
+      ),
+      act: (bloc) => bloc.add(const EquipmentDeleteRequested()),
       expect: () => [
         isA<EquipmentFormState>().having((s) => s.status, 'status', EquipmentFormStatus.deleting),
         isA<EquipmentFormState>().having((s) => s.status, 'status', EquipmentFormStatus.deleted),
       ],
-      verify: (_) async => expect((await equipment.watchAll().first).any((e) => e.id == 'dell-xps'), isFalse),
+      verify: (_) async {
+        expect((await equipment.watchAll().first).any((e) => e.id == 'dell-xps'), isFalse);
+        expect(media.deleted.single.path, 'equipment/dell-xps/1.jpg');
+      },
     );
   });
 
   group('NotificationsBloc', () {
     Future<NotificationsBloc> ready() async {
-      final bloc = NotificationsBloc(repository: notifications, preferences: store, clock: clock)
+      final bloc = NotificationsBloc(repository: notifications, profiles: profiles, clock: clock)
         ..add(const NotificationsUserChanged(testUser));
       await bloc.stream.firstWhere((s) => s.status == NotificationsStatus.ready);
       return bloc;
@@ -288,16 +389,18 @@ void main() {
       await bloc.close();
     });
 
-    test('перемикач push зберігається для користувача', () async {
+    test('перемикач push зберігається в профілі користувача', () async {
       final bloc = await ready();
       expect(bloc.state.pushEnabled, isTrue);
       bloc.add(const NotificationsPushToggled(false));
       await pumpEventQueue();
       expect(bloc.state.pushEnabled, isFalse);
-      expect(store.pushEnabled(testUser.uid), isFalse);
+      expect((await profiles.load(testUser.uid)).pushEnabled, isFalse);
       await bloc.close();
 
+      // налаштування приходить з профілю, окремо від списку сповіщень
       final again = await ready();
+      await pumpEventQueue();
       expect(again.state.pushEnabled, isFalse);
       await again.close();
     });

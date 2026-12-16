@@ -1,15 +1,17 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../app/routes.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/utils/scan_codes.dart';
 import '../../core/widgets/app_icon.dart';
-import '../../core/widgets/coming_soon.dart';
 import '../../core/widgets/equipment_card.dart';
 import '../../core/widgets/labels.dart';
+import '../../core/widgets/notice.dart';
 import '../../core/widgets/round_icon_button.dart';
 import '../../core/widgets/screen_header.dart';
+import '../scanner/scan_screen.dart';
 import 'bloc/catalog_bloc.dart';
 import 'bloc/favorites_cubit.dart';
 import 'catalog_filter_sheet.dart';
@@ -48,8 +50,8 @@ class CatalogScreen extends StatelessWidget {
                 _SearchField(
                   initial: state.query,
                   onChanged: (v) => bloc.add(CatalogQueryChanged(v)),
-                  // сканер потребує камери і сторонньої бібліотеки — на цьому етапі не обов’язковий
-                  onScan: () => showComingSoon(context, 'Сканування QR'),
+                  // фв-5: штрихкод інвентарної бірки відкриває картку обладнання
+                  onScan: () => _scan(context),
                 ),
                 const SizedBox(height: 14),
               ],
@@ -223,7 +225,7 @@ class _SearchFieldState extends State<_SearchField> {
             icon: const AppIcon('x', size: 18, color: AppColors.ink3),
           ),
         Tooltip(
-          message: 'Сканувати QR',
+          message: 'Сканувати бірку',
           triggerMode: TooltipTriggerMode.longPress,
           child: GestureDetector(
             onTap: widget.onScan,
@@ -238,4 +240,19 @@ class _SearchFieldState extends State<_SearchField> {
       ],
     ),
   );
+}
+
+// інвентарний номер з бірки → картка цієї речі
+Future<void> _scan(BuildContext context) async {
+  final raw = await ScanScreen.open(
+    context,
+    title: 'Інвентарна бірка',
+    hint: 'Наведіть камеру на штрихкод бірки',
+    manualLabel: 'Інвентарний номер',
+  );
+  if (raw == null || !context.mounted) return;
+  final code = ScanCodes.inventory(raw);
+  final found = context.read<CatalogBloc>().state.listed.where((e) => e.code == code).firstOrNull;
+  if (found == null) return showNotice(context, 'Обладнання з номером $code немає в каталозі', error: true);
+  await Navigator.of(context).pushNamed(AppRoutes.equipment, arguments: found.id);
 }
